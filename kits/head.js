@@ -14,12 +14,15 @@
  *   const f = h.features(p);           // { iris: 0, lash: 0, upperLip: 0.8, ... }
  *   const [x, y] = h.point(1.4, -6.9); // a corner of the mouth, on the canvas
  *   stroke({ path: h.lock(1, 0.2), brush: 'rigger', color: '#1d1512' });
+ *   h.marks()['eyeIn.l'];              // a landmark on the surface, in centimeters
  *
  * Face axes, seen from the front: x runs right from the middle of the face, y up from the
  * line of the eyes, z out toward the viewer, all in centimeters. `turn` swings the face
  * (negative to the right of the canvas), `nod` tips it down, `cant` leans it. Every shape
  * number has an average default; pass `face`, `eyes`, `brows`, `lips`, `hair` to make a
- * person of it. Curves are lists of [position, value] knots.
+ * person of it. Curves are lists of [position, value] knots. kits/likeness.js finds those
+ * numbers from marks on reference pictures; `bare: true` answers only for the surface and its
+ * marks, without drawing or lighting it, which is all that measuring needs.
  */
 helper('head', (options) => {
   const {
@@ -153,6 +156,8 @@ helper('head', (options) => {
       [0, 0.68],
       [1.5, 1.1],
     ],
+    /** How flat its bridge and steep its sides: 2 is round. */
+    noseSquare: 2.4,
     /** Soft swellings and hollows on both sides: [x, y, width, height, depth]. */
     bumps: [
       [2.9, 1.7, 2.3, 0.8, 0.22], // brow ridge
@@ -170,15 +175,23 @@ helper('head', (options) => {
       [0, -10, 1.6, 0.95, 0.5], // chin
       [2.35, -7.05, 0.5, 0.6, -0.16], // corners of the mouth
     ],
-    /** Height of the nostrils. */
+    /** How far the edge of the jaw climbs from the chin to under the ear. */
+    jaw: 5,
+    /** How late it climbs: 1 straight away, 2 only near the ear. */
+    jawBend: 1.6,
+    /** Which of the swellings is the wing of the nose. */
+    wing: 4,
+    /** Height of the nostrils, and where each lies from the middle, its half width and height. */
     nostril: -4.68,
+    nostrilAt: [0.7, 0.42, 0.17],
     neck: 5.35,
     /** How far the neck cords stand out. */
     cords: 0.28,
     /** The garment's neckline: radius and height at the side of the neck. */
     neckline: [6.15, -14.3],
-    /** Size of the ears, against an average 6 cm. */
+    /** Size of the ears, against an average 6 cm, and where they hang: height and depth. */
     ear: 1,
+    earAt: [-1.4, 0.2],
     ...options.face,
   };
   /** Eyes: center, half width, height of each lid over the axis, tilt, and where they look. */
@@ -190,6 +203,8 @@ helper('head', (options) => {
     lower: 0.42,
     tilt: 0.07,
     iris: 0.62,
+    /** Half thickness of the lash line. */
+    lash: 0.085,
     gaze: [0, 0],
     ...options.eyes,
   };
@@ -220,6 +235,12 @@ helper('head', (options) => {
     upper: 0.62,
     lower: 0.95,
     bow: 0.16,
+    /** How far toward the corners the lower lip stays full: lower is rounder. */
+    full: 2.4,
+    /** The same for the upper lip: near 1 it falls straight from the bow to the corner. */
+    arch: 1.7,
+    /** How dark the corners are. */
+    corner: 0.65,
     swell: 0.4,
     smile: 0,
     ...options.lips,
@@ -284,7 +305,8 @@ helper('head', (options) => {
       const e = ((a - cx) / sx) ** 2 + ((y - cy) / sy) ** 2;
       if (e < 9) z += d * Math.exp(-e);
     }
-    if (y < 1.8 && y > -5.4 && a < 3) z += noseHeight(y) * Math.exp(-((a / noseWidth(y)) ** 2.4));
+    if (y < 1.8 && y > -5.4 && a < 3)
+      z += noseHeight(y) * Math.exp(-((a / noseWidth(y)) ** face.noseSquare));
     const m = 1 - (a / lips.half) ** 2;
     if (m > 0) {
       const v = y - lips.y - lips.smile * (a / lips.half) ** 2;
@@ -304,6 +326,64 @@ helper('head', (options) => {
       (-1 / n);
     const x = r * s;
     return [x, y, r * c + (c > 0 ? relief(x, y) * Math.min(1, c * 2.2) : 0)];
+  };
+
+  /** Where the skin of the face ends below, given the cosine of the angle around the head. */
+  const jaw = (c) =>
+    face.front[0][0] + (c > 0 ? (1 - c) ** face.jawBend * face.jaw : face.jaw - c * 1.5);
+  /** A point of the skin from its front coordinates, in space. */
+  const onFace = (x, y) => {
+    // walk around the head to where the skin is x to the side
+    let a = Math.asin(clamp(x / half(y), -1, 1));
+    for (let i = 0; i < 8; i++) a += (x - skin(a, y)[0]) / 9;
+    return skin(a, y);
+  };
+  /** An ear as a dish hinged in front: rim, inner ridge, hollow, tragus. */
+  const out = 0.72;
+  const earPoint = (side, u, v, d) => [
+    side * (6.95 + face.ear * (u * Math.sin(out) + d * Math.cos(out))),
+    face.earAt[0] + face.ear * (v + 0.12 * u),
+    face.earAt[1] - face.ear * (u * Math.cos(out) - d * Math.sin(out)),
+  ];
+  /**
+   * The points a draftsman measures a head by, in space on its own axes. Pairs end in `.l`
+   * and `.r`, the left and right of the canvas. The likeness kit compares them with a sitter.
+   */
+  const marks = () => {
+    const all = {};
+    const mid = (name, y) => {
+      all[name] = skin(0, y);
+    };
+    const pair = (name, place) => {
+      all[`${name}.l`] = place(-1);
+      all[`${name}.r`] = place(1);
+    };
+    const on = (name, x, y) => pair(name, (side) => onFace(side * x, y));
+    const nose = face.noseHeight;
+    mid('hairline', hair.root[0][1]);
+    mid('noseTip', nose.reduce((a, b) => (b[1] > a[1] ? b : a))[0]);
+    mid('noseBase', nose[1][0]);
+    mid('lipTop', lips.y + lips.upper - 0.06);
+    mid('lipPart', lips.y);
+    mid('lipLow', lips.y - lips.lower);
+    mid('chin', face.front[0][0]);
+    on('eyeIn', eyes.x - eyes.half, eyes.y - eyes.tilt);
+    on('eyeOut', eyes.x + eyes.half, eyes.y + eyes.tilt);
+    on('lidTop', eyes.x, eyes.y + eyes.upper);
+    on('lidLow', eyes.x, eyes.y - eyes.lower);
+    const along = (t) => brows.from + (brows.to - brows.from) * t;
+    on('browIn', along(0.03), browLine(0.03));
+    on('browTop', along(0.5), browLine(0.5) + browThick(0.5));
+    on('browLow', along(0.5), browLine(0.5) - browThick(0.5));
+    on('browOut', along(0.98), browLine(0.98));
+    const wing = face.bumps[face.wing];
+    on('wing', wing[0] + 1.6 * wing[2], wing[1]);
+    on('nostril', face.nostrilAt[0], face.nostril);
+    on('bow', 0.62, lips.y + lips.upper * 0.9 + lips.bow);
+    on('mouthEnd', lips.half, lips.y + lips.smile);
+    pair('earTop', (side) => earPoint(side, 1.7, 3, 0.2));
+    pair('earLow', (side) => earPoint(side, 1, -3, 0.1));
+    return all;
   };
 
   // ---- pose and projection ---------------------------------------------------------
@@ -332,6 +412,9 @@ helper('head', (options) => {
     const k = (scale * far) / (far - z);
     return [snap(ox + x * k), snap(oy - y * k)];
   };
+
+  // only the construction, for measuring: quick, and nothing to paint from
+  if (options.bare) return { marks, skin, jaw, pose, project, face, eyes, brows, lips, hair };
 
   // ---- the surfaces, drawn into a small buffer of what is where ------------------------
   const w = Math.ceil(canvas.width / detail);
@@ -414,20 +497,12 @@ helper('head', (options) => {
       const k = u * 2 - 1;
       const angle = Math.PI * (0.6 * k + 0.4 * k * k * k);
       const c = Math.cos(angle);
-      const jaw = face.front[0][0] + (c > 0 ? (1 - c) ** 1.6 * 5 : 5 - c * 1.5);
-      return skin(angle, 11.68 + (jaw - 11.68) * v);
+      return skin(angle, 11.68 + (jaw(c) - 11.68) * v);
     }),
     1,
     pose,
     1,
   );
-  /** An ear as a dish hinged in front: rim, inner ridge, hollow, tragus. */
-  const out = 0.72;
-  const earPoint = (side, u, v, d) => [
-    side * (6.95 + face.ear * (u * Math.sin(out) + d * Math.cos(out))),
-    -1.4 + face.ear * (v + 0.12 * u),
-    0.2 - face.ear * (u * Math.cos(out) - d * Math.sin(out)),
-  ];
   for (const side of [-1, 1])
     sheet(
       grid(26, 48, (r, t) => {
@@ -677,20 +752,24 @@ helper('head', (options) => {
       const line = lips.y - 0.05 * bell(a, 0, 0.5) + lips.smile * Math.min(1, l) ** 2;
       const over =
         l < 1
-          ? lips.upper * (1 - l ** 1.7) + lips.bow * bell(a, 0.62, 0.35) - 0.06 * bell(a, 0, 0.25)
+          ? lips.upper * (1 - l ** lips.arch) +
+            lips.bow * bell(a, 0.62, 0.35) -
+            0.06 * bell(a, 0, 0.25)
           : 0;
-      const under = l < 1 ? lips.lower * (1 - l ** 2.4) ** 0.8 : 0;
+      const under = l < 1 ? lips.lower * (1 - l ** lips.full) ** 0.8 : 0;
       const inside =
         step(-0.07, 0.1, line + over - y) *
         step(-0.12, 0.14, y - line + under) *
         step(-0.05, 0.25, lips.half - a);
       f[y > line ? 'upperLip' : 'lowerLip'] = inside;
       f.mouth = bell(y, line, 0.09) * step(lips.half + 0.15, lips.half - 0.35, a);
-      f.mouth = Math.max(f.mouth, 0.65 * bell(a, lips.half, 0.22) * bell(y, line, 0.17));
+      f.mouth = Math.max(f.mouth, lips.corner * bell(a, lips.half, 0.22) * bell(y, line, 0.17));
     }
     f.nostril = Math.min(
       1,
-      1.05 * bell(a, 0.7, 0.42) * bell(y - face.nostril - 0.12 * (a - 0.7), 0, 0.17),
+      1.05 *
+        bell(a, face.nostrilAt[0], face.nostrilAt[1]) *
+        bell(y - face.nostril - 0.12 * (a - face.nostrilAt[0]), 0, face.nostrilAt[2]),
     );
     const b = (a - brows.from) / (brows.to - brows.from);
     if (b > -0.1 && b < 1.06) {
@@ -720,7 +799,7 @@ helper('head', (options) => {
       f.corner = inside * step(-0.78, -0.98, t);
       f.lidShade = inside * step(0.5, 0, upper - y);
       f.lash =
-        bell(y, upper + 0.03, 0.085 + 0.025 * Math.max(0, k)) * step(1.12, 0.95, Math.abs(t));
+        bell(y, upper + 0.03, eyes.lash + 0.025 * Math.max(0, k)) * step(1.12, 0.95, Math.abs(t));
       f.lowerLid = bell(y, lower - 0.02, 0.06) * step(1.06, 0.9, Math.abs(t));
       f.crease = bell(y, upper + 0.27 + 0.05 * k, 0.08) * step(1.18, 0.7, Math.abs(t));
     }
@@ -779,12 +858,8 @@ helper('head', (options) => {
     features,
     outline,
     /** A point of the face from its front coordinates, on the canvas. */
-    point: (x, y) => {
-      // walk around the head to where the skin is x to the side
-      let a = Math.asin(clamp(x / half(y), -1, 1));
-      for (let i = 0; i < 8; i++) a += (x - skin(a, y)[0]) / 9;
-      return project(pose(skin(a, y)));
-    },
+    point: (x, y) => project(pose(onFace(x, y))),
+    marks,
     /** Any point in space around the head, [x, y, z] on its own axes, on the canvas. */
     place: (p) => project(pose(p)),
     /** One lock of hair from root to tip as canvas points; null points were behind the head. */
