@@ -81,6 +81,20 @@ describe('head kit', () => {
     expect(bald).toBe('face');
   });
 
+  it('marks the landmarks on the surface, bare or drawn', async () => {
+    const [drawn, bare, wide] = await read(
+      `const o = { x: 120, y: 140, scale: 8 };
+       log([h.marks(), helper('head')({ ...o, bare: true }).marks(),
+         helper('head')({ ...o, bare: true, eyes: { x: 3.6 } }).marks()])`,
+    );
+    expect(bare).toEqual(drawn);
+    expect(bare['eyeIn.r'][0]).toBeCloseTo(-bare['eyeIn.l'][0], 6);
+    expect(bare['eyeOut.r'][0]).toBeGreaterThan(bare['eyeIn.r'][0]);
+    expect(bare.noseTip[2]).toBeGreaterThan(bare.lipPart[2]);
+    expect(bare.chin[1]).toBeLessThan(bare.lipLow[1]);
+    expect(wide['eyeOut.r'][0]).toBeGreaterThan(bare['eyeOut.r'][0] + 0.2);
+  });
+
   it('refuses a camera it cannot use', async () => {
     const p = await Painting.create({ width: 64, height: 64, seed: 1 });
     p.run(KIT);
