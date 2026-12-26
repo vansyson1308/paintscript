@@ -39,12 +39,18 @@ jobs:
       - name: Build
         run: bun run build
 
-      # This example keeps no journal, so the repaint below skips it.
+      # These two examples keep no journal, so the repaint below skips them.
       - name: Paint Khuê Văn Các
         run: >-
           node dist/cli/bin.js run kits/scene.js examples/khue-van-cac/0*.js
           --out "$RUNNER_TEMP/khue-van-cac.png" --seed 7 --width 1500 --height 2121
           --ground '#f7f0e0' --texture paper --surface matte
+
+      - name: Paint the portrait
+        run: >-
+          node dist/cli/bin.js run kits/head.js kits/toward.js examples/portrait/0*.js
+          --out "$RUNNER_TEMP/portrait.png" --seed 11 --width 1500 --height 2000
+          --ground '#6b5a4a' --texture fine_weave --surface matte
 
       - name: Repaint the examples on Bun
         run: bun scripts/check-replay.mjs
