@@ -43,11 +43,12 @@ const SITTER = `
 describe('likeness kit', () => {
   it('finds the pose of each picture', async () => {
     const poses = await read(`${SITTER} log(L.measure(views).poses.map((p) => [p.turn, p.nod]))`);
-    [
-      [0.05, 0],
-      [-0.5, -0.1],
-      [0.75, 0.05],
-    ].forEach(([turn, nod], i) => {
+    const taken = [
+      { turn: 0.05, nod: 0 },
+      { turn: -0.5, nod: -0.1 },
+      { turn: 0.75, nod: 0.05 },
+    ];
+    taken.forEach(({ turn, nod }, i) => {
       expect(Math.abs(poses[i][0] - turn)).toBeLessThan(0.12);
       expect(Math.abs(poses[i][1] - nod)).toBeLessThan(0.12);
     });
