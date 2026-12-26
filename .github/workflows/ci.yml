@@ -39,6 +39,13 @@ jobs:
       - name: Build
         run: bun run build
 
+      # This example keeps no journal, so the repaint below skips it.
+      - name: Paint Khuê Văn Các
+        run: >-
+          node dist/cli/bin.js run kits/scene.js examples/khue-van-cac/0*.js
+          --out "$RUNNER_TEMP/khue-van-cac.png" --seed 1070 --width 1500 --height 2121
+          --ground '#f7eedc' --texture paper --surface matte
+
       - name: Repaint the examples on Bun
         run: bun scripts/check-replay.mjs
 
