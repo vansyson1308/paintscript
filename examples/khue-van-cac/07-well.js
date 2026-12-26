@@ -126,8 +126,8 @@ W(rip([K.room.face('side'), K.floor.face('side')]), M.shade, fade(0.6), {
   keep: [keep, ...hold(rip([K.under]), 1.2)],
 });
 W(rip(K.legs.map((l) => l.face('side'))), M.shade, fade(0.45), m);
-W(rip([K.under]), M.shade, fade(0.75), { ...m, keep: [keep, ...hold(pale, 1.2)] });
-W(rip([K.under]), '#6a5a58', fade(0.5), { ...m, keep: [keep, ...hold(pale, 1.2)] });
+W(rip([K.under]), M.shade, fade(0.6), { ...m, keep: [keep, ...hold(pale, 1.2)] });
+W(rip([K.under]), '#6a5a58', fade(0.4), { ...m, keep: [keep, ...hold(pale, 1.2)] });
 W(rip(K.legs.slice(0, 2).map((l) => l.face('front'))), M.shade, fade(0.4), m);
 dry();
 // the eaves from below, dark across the head of the wall: the widest shape in the water
