@@ -168,6 +168,19 @@ for (const width of [90, 40, 16]) {
 
 [Portrait](examples/#portrait) uses both.
 
+To paint a particular person, add [`kits/likeness.js`](kits/likeness.js). You mark the corners of the eyes, the brows, the wings of the nose, the mouth, and the outline on several pictures; `measure()` solves how each picture was taken and the one head behind them all, and `check()` says how many millimeters each feature is off, before any paint goes down. The kit opens no images itself.
+
+```js
+const { measure, check } = helper('likeness')();
+const views = [
+  { name: 'front', marks: { 'eyeIn.l': [503, 520], 'eyeIn.r': [611, 518], chin: [560, 905] /* … */ } },
+  { name: 'left', marks: { /* … */ }, edge: [[205, 830], [240, 910] /* … */] },
+];
+const { head } = measure(views);
+const h = helper('head')({ x: 700, y: 830, scale: 45, turn: -0.3, ...head });
+log(check(head, views).features.slice(0, 5));  // the worst first
+```
+
 ### Compare a crop
 
 With a reference attached, use the same canvas coordinates for all three views.
