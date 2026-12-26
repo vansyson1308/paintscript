@@ -58,7 +58,7 @@
   "bin": {
     "paintscript": "./dist/cli/bin.js"
   },
-  "files": ["dist/", "changelog/", "CHANGELOG.md"],
+  "files": ["dist/", "kits/", "changelog/", "CHANGELOG.md"],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "clean": "rm -rf dist .tsbuildinfo",
