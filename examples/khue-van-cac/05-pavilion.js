@@ -457,10 +457,8 @@ const tip = (p, dir, s) => {
 };
 for (const t of [
   [lowF(1, 0), 1, 1],
-  [lowF(-1, 0), -1, 1],
   [lowS(-1, 0), -1, 0.75],
   [topF(1, 0), 1, 0.9],
-  [topF(-1, 0), -1, 0.9],
   [topS(-1, 0), -1, 0.7],
 ])
   ink(tip(...t), 5.5, { lift: 0, step: 4 });
@@ -470,18 +468,19 @@ dry();
 // --- ridge: two dragons rest on it and look up at the sun between them
 const body = (k) =>
   [
-    [1.6, 0.72],
-    [1.7, 0.5],
-    [1.54, 0.16],
-    [1.34, 0.0],
-    [1.14, 0.06],
-    [0.97, 0.19],
-    [0.8, 0.05],
-    [0.64, 0.02],
-    [0.51, 0.2],
-    [0.42, 0.38],
+    [1.5, 0.94],
+    [1.64, 0.86],
+    [1.72, 0.62],
+    [1.62, 0.3],
+    [1.42, 0.06],
+    [1.2, 0.04],
+    [1.02, 0.2],
+    [0.86, 0.12],
+    [0.7, 0.03],
+    [0.56, 0.12],
+    [0.47, 0.34],
   ].map(([a, h]) => r(k * a, h));
-const width = (i, n) => 3 + 13 * Math.sin(Math.PI * Math.min(1, 0.08 + 0.8 * (i / n)));
+const width = (i, n) => 1.2 + 17 * Math.sin(Math.PI * (0.02 + 0.74 * (i / n))) ** 1.3;
 const beasts = [-1, 1]
   .map((k) => {
     const c = bend(body(k)),
@@ -497,23 +496,23 @@ const beasts = [-1, 1]
       L1.push([x - (dy / d) * h, y + (dx / d) * h]);
       R1.push([x + (dy / d) * h, y - (dx / d) * h]);
     });
-    const head = [
-      [0.5, 0.26],
-      [0.55, 0.42],
-      [0.64, 0.53],
-      [0.52, 0.51],
-      [0.57, 0.67],
-      [0.46, 0.56],
-      [0.38, 0.55],
-      [0.3, 0.61],
-      [0.24, 0.54],
-      [0.33, 0.49],
-      [0.36, 0.455],
-      [0.27, 0.43],
-      [0.28, 0.375],
-      [0.38, 0.35],
-      [0.42, 0.22],
-    ].map(([a, h]) => r(k * a, h));
+    const head = bend(
+      [
+        [0.42, 0.24],
+        [0.56, 0.28],
+        [0.56, 0.44],
+        [0.48, 0.57],
+        [0.38, 0.58],
+        [0.27, 0.63],
+        [0.22, 0.56],
+        [0.32, 0.5],
+        [0.37, 0.46],
+        [0.28, 0.42],
+        [0.31, 0.35],
+        [0.42, 0.24],
+      ].map(([a, h]) => r(k * a, h)),
+      4,
+    ).slice(0, -1);
     return [[...L1, ...R1.reverse()], head];
   })
   .flat();
@@ -539,28 +538,53 @@ dry();
 W(disc, C.gold, 0.95, { step: 4 });
 dry();
 for (const k of [-1, 1]) {
-  const c = bend(body(k));
-  ink(
-    c.map(([x, y], i) => [x, y + width(i, c.length - 1) * 0.22 * U]),
-    3,
-    { lift: 0.1, step: 5 },
-  );
-  for (let i = 8; i < c.length - 4; i += 4)
-    ink([c[i], [c[i][0] + k * 3 * U, c[i][1] - width(i, c.length) * 0.95 * U]], 2.6, {
+  const c = bend(body(k)),
+    n = c.length - 1;
+  // fins along the back, a horn swept back, a mane
+  for (let i = 10; i < n - 4; i += 3)
+    ink([c[i], [c[i][0] + k * 3.5 * U, c[i][1] - width(i, n) * 0.85 * U]], 3.2, {
       lift: 0,
       step: 3,
     });
+  for (const m of [
+    [
+      [0.44, 0.56],
+      [0.54, 0.7],
+      [0.68, 0.76],
+    ],
+    [
+      [0.53, 0.46],
+      [0.63, 0.55],
+      [0.74, 0.54],
+    ],
+    [
+      [0.53, 0.36],
+      [0.62, 0.42],
+      [0.7, 0.39],
+    ],
+  ])
+    ink(bend(m.map(([a, h]) => r(k * a, h))), 4, { lift: 0, step: 3 });
 }
-flow(C.ink, 0.9);
+flow(C.ink, 0.85);
 dry();
+// a few scales catch the light
 for (const k of [-1, 1]) {
-  const c = bend(body(k));
-  G(
-    c.slice(6, -6).map(([x, y], i) => [x, y - width(i + 6, c.length - 1) * 0.28 * U]),
-    1.8,
-    '#a89a8c',
-    { lift: 0.4 },
-  );
+  const c = bend(body(k)),
+    n = c.length - 1;
+  for (let i = 14; i < n - 6; i += 2) {
+    const w = width(i, n) * U;
+    G(
+      [
+        [c[i][0], c[i][1] - w * 0.25],
+        [c[i][0] + k * 1.5 * U, c[i][1]],
+        [c[i][0], c[i][1] + w * 0.2],
+      ],
+      1.3,
+      '#9b8d80',
+      { lift: 0 },
+    );
+  }
+  T([r(k * 0.41, 0.52), r(k * 0.4, 0.525)], 2.2, C.gold, { type: 'round' });
 }
 dry();
 // --- pillars: a trace of the carved panel, half lost

@@ -1,8 +1,8 @@
 // The air: one graded sky, a bloom or two where a drop fell back in, far crowns lost in haze.
-const { M, U, water, blob, leaves, sc, hold, ink, flow } = helper('studio')();
+const { M, U, water, blob, leaves, sc, hold } = helper('studio')();
 const K = helper('khue')(sc),
   Y = helper('student')();
-const keep = hold(M.lady ? [...K.all, Y.dress, Y.legs, Y.hat, Y.head] : K.all);
+const keep = hold(M.lady ? [...K.all, Y.dress, ...Y.arms, Y.legs, Y.hat, Y.head] : K.all);
 // the air stops at the lip of the well
 const lip = Array.from({ length: 21 }, (_, i) => sc.P(-8 + i * 0.85, 0, M.wellZ));
 const sheet = [
@@ -54,17 +54,24 @@ for (const w of M.crowns) {
   });
   dry();
 }
-// a stem or two stands in the mist
+// stems, joined to their crowns above and gone in the mist below
 for (const [x, y, y1, c] of M.stems) {
-  ink(
-    [
-      [x * U, y * U],
-      [(x + 4) * U, ((y + y1) / 2) * U],
-      [(x - 2) * U, y1 * U],
+  const w = 3.2 * U;
+  wash({
+    area: [
+      [x * U - w * 0.7, y * U],
+      [x * U + w * 0.7, y * U],
+      [(x + 3) * U + w * 0.8, ((y + y1) / 2) * U],
+      [x * U + w * 1.3, y1 * U],
+      [x * U - w * 1.3, y1 * U],
+      [(x + 3) * U - w * 0.8, ((y + y1) / 2) * U],
     ],
-    6,
-    { lift: 0 },
-  );
-  flow(c, { from: [0, y * U, 0.26], to: [0, y1 * U, 0.02] }, { keep, edge: 1.6 * U });
+    keep,
+    color: c,
+    load: { from: [0, y * U, 0.42], to: [0, y1 * U, 0.04] },
+    edge: 2.4 * U,
+    pool: 0,
+    grain: 0.1,
+  });
 }
 dry();

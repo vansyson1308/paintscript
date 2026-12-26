@@ -6,6 +6,7 @@ helper('mood', () => {
     cam: { x: 500, y: 655, scale: 80, distance: 21, eye: 1.8, turn: 0.38 },
     level: -0.45,
     wellZ: -5.6,
+    wall: 3.2,
     shade: '#5f6488',
     shade2: '#806c7c',
     sky: [
@@ -76,6 +77,7 @@ helper('mood', () => {
     ground: {
       wall: '#b9a488',
       wall2: '#9aa08e',
+      brick: '#a5694a',
       cap: '#7b665c',
       yard: '#e9c78e',
       bank: '#a59270',
