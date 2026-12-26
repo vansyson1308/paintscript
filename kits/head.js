@@ -669,7 +669,7 @@ helper('head', (options) => {
       lowerLid: 0,
       lidShade: 0,
     };
-    if (!p || p.part !== 'face' || p.nz < -0.05) return f;
+    if (p?.part !== 'face' || p.nz < -0.05) return f;
     const { x, y } = p;
     const a = Math.abs(x);
     const l = a / lips.half;

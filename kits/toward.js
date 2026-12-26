@@ -50,7 +50,7 @@ helper('toward', (want, options) => {
     const asked = flow(x, y);
     if (asked !== undefined) return asked;
     const here = want(x, y);
-    if (!here) return undefined;
+    if (!here) return;
     const off = (dx, dy) => want(x + dx * w, y + dy * w) ?? here;
     const [e, f, n, o] = [off(0.6, 0), off(-0.6, 0), off(0, 0.6), off(0, -0.6)];
     let [xx, xy, yy] = [0, 0, 0];
@@ -62,7 +62,7 @@ helper('toward', (want, options) => {
       yy += gy * gy;
     }
     // too even to say: the caller picks
-    if (xx + yy < 1e-5) return undefined;
+    if (xx + yy < 1e-5) return;
     return 0.5 * Math.atan2(2 * xy, xx - yy) + Math.PI / 2;
   };
   /** Points from (x, y) one way while the color holds. */
