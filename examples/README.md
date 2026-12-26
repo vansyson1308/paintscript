@@ -2,6 +2,16 @@
 
 Each folder holds the passage scripts for one painting, the finished `painting.png`, the `journal.jsonl` that replays it with `paintscript replay`, and a `timelapse.gif` of it being made. The command under each painting repaints it from the repo root. Node and Bun produce the same pixels and GIFs. PNG compression can differ between runtimes and their versions.
 
+## Khuê Văn Các
+
+![Khuê Văn Các, the red pavilion of the Temple of Literature in Hà Nội, reflected in the well Thiên Quang in autumn](khue-van-cac/painting.jpg)
+
+The pavilion of the Constellation of Literature in Văn Miếu, Hà Nội, across the well Thiên Quang: a scene kit, then eight passages, about 21,000 strokes and 130 washes. Sky, far trees, and shadows are washes, run in while the paper is wet and laid again over it dry; tile, lacquer, leaves, and stone are body color. The building is measured in meters once, in `01-place.js`, and painted twice: in the air, and upside down where still water shows it. The folder has no journal yet, so `scripts/check-replay.mjs` skips it.
+
+```sh
+bun src/cli/bin.ts run kits/scene.js examples/khue-van-cac/0*.js --out painting.png --journal painting.jsonl --seed 1070 --width 1500 --height 2121 --ground '#f7eedc' --texture paper --surface matte
+```
+
 ## Kingfisher
 
 ![Kingfisher perched on a willow over green water, with a copper breast and turquoise crown](kingfisher/painting.png)
