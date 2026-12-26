@@ -12,6 +12,16 @@ The pavilion of the Constellation of Literature in Văn Miếu, Hà Nội, acros
 bun src/cli/bin.ts run kits/scene.js examples/khue-van-cac/0*.js --out painting.png --journal painting.jsonl --seed 7 --width 1500 --height 2121 --ground '#f7f0e0' --texture paper --surface matte
 ```
 
+## Portrait
+
+![An invented man with silver hair in a dark green sweater, turned three-quarters to the light, painted in broad oil strokes against a brown wall](portrait/painting.jpg)
+
+An invented sitter: two kits, then seven passages, about 3,600 strokes. `01-sitter.js` gives the head kit this man's measurements and says what color everything on him is, from shadow russet to warm light. The masses go in with brushes as wide as the forehead, then the planes of the face, and small brushes come out only for the eyes, nose, and mouth, because `toward()` skips whatever is already right. The contour is laid as long strokes of air against flesh and then partly lost with a clean brush. Hair is painted by clumps, each a curve through the space around the head. Change the numbers in `01-sitter.js` for another person. The folder has no journal yet, so `scripts/check-replay.mjs` skips it.
+
+```sh
+bun src/cli/bin.ts run kits/head.js kits/toward.js examples/portrait/0*.js --out painting.png --journal painting.jsonl --seed 11 --width 1500 --height 2000 --ground '#6b5a4a' --texture fine_weave --surface matte
+```
+
 ## Kingfisher
 
 ![Kingfisher perched on a willow over green water, with a copper breast and turquoise crown](kingfisher/painting.png)
