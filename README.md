@@ -30,6 +30,8 @@ The paint behaves like real paint. Colors mix the way pigments do, so blue and y
 </p>
 <p align="center"><i>City rain</i> in watercolor, <i>Bamboo</i> in ink, <i>Poppies</i> with the palette knife, <i>Mist</i> in soft, close values, and <i>Kingfisher</i> with a dry brush catching the ridges of the feathers.</p>
 
+> **This fork** builds on [cyanheads/paintscript](https://github.com/cyanheads/paintscript) 0.5.0, under the same Apache 2.0 license. It adds the [`wash()`](#float-a-wash) medium, the [scene kit](#build-a-scene-in-perspective), and the [Khuê Văn Các](examples/#khuê-văn-các) example. Paintings that use none of them repaint the same pixels. The `paintscript` package on npm is the original and has neither, so run this one from a clone.
+
 ## Quick start
 
 Write a passage:
@@ -84,6 +86,7 @@ Every passage is plain JavaScript (ES2023) with these globals. No imports, timer
 |:---|:---|
 | `brush(name, spec)` | Define a named brush: `flat`, `round`, `filbert`, `fan`, `splayed`, `soft`, or `knife`, with width, stiffness, splay, streak, and reservoir |
 | `stroke(options)` | Lay one stroke along a path of points (with optional pressure); returns what it covered, missed, mixed, and picked up |
+| `wash(options)` | Float one transparent wash, or clear water, inside outlines you draw: it pools at its rim, settles in the weave, runs where the canvas is wet, and leaves bare what `keep` holds back |
 | `mix(...parts)` | Mix paints by parts on the palette: `mix(['#1c3f94', 2], '#f2efe6')` |
 | `palette(name, color)` | Name a color for this and later passages |
 | `helper(name, fn)` · `helper(name)` · `helper()` | Save a standalone function, recall it, or list saved names |
@@ -119,6 +122,33 @@ log(lit(190, 116));
 ```
 
 Lower `contact` to break a stroke over the weave. Raise `relief` from 0 to 1 to let a light brush catch the ridges of dried paint too. [Kingfisher](examples/#kingfisher) uses both on the breast and wing.
+
+### Float a wash
+
+`wash()` lays thin transparent paint the way a loaded mop does. You draw the outlines; the paint decides the rest.
+
+```js
+const roof = [[300, 200], [700, 210], [760, 330], [240, 320]];
+wash({ area: [[0, 0], [1200, 0], [1200, 500], [0, 500]] });                      // clear water
+wash({ area: [[80, 60], [900, 90], [820, 240], [120, 200]], keep: roof, color: '#7fa3bd', bleed: 40 });  // runs in it, spares the roof
+dry();
+wash({ area: roof, color: '#a4553a', charge: ['#5b4a6a', 0.4], pool: 0.8 });     // crisp rim, two colors drifting
+```
+
+It joins the same wet film as strokes, so a brush drags it, `dry()` sets it, and over dried body color it glazes. It only filters what is under it: work light to dark.
+
+### Build a scene in perspective
+
+[`kits/scene.js`](kits/scene.js) is a passage that saves one helper, `scene`: a camera, blocks, arches, discs, tiled roofs with turned-up corners, and rows that hatch any outline. It returns points on the canvas and lays no paint. Run it first:
+
+```js
+const sc = helper('scene')({ x: 600, y: 500, scale: 70, distance: 24, eye: 2, turn: 0.4 });
+const hall = sc.box({ w: 5, d: 4, y1: 3 });
+wash({ area: hall.face('front'), color: '#e2bd84' });
+wash({ area: sc.inWater(-0.5).box({ w: 5, d: 4, y1: 3 }).face('front'), color: '#8a7a58' });  // its reflection
+```
+
+[Khuê Văn Các](examples/#khuê-văn-các) uses both.
 
 ### Compare a crop
 
@@ -224,7 +254,8 @@ Runs on Node ≥22 and Bun. The sandbox is QuickJS compiled to WebAssembly, so t
 |:---|:---|
 | `src/color/` | sRGB ↔ 8-band spectra, OKLab, the `Color` values scripts receive |
 | `src/paint/` | How each kind of paint absorbs and scatters light (the Kubelka–Munk model), mixing, layering |
-| `src/brush/` | Brush and stroke types, path resampling, the bristle kernel |
+| `src/brush/` | Brush and stroke types, path resampling, the bristle kernel, the wash kernel |
+| `kits/` | Passages that save helpers to paint with: `scene.js` |
 | `src/canvas/` | Weave, dry base, wet film |
 | `src/render/` | Lit render and the view modes |
 | `src/script/` | The QuickJS sandbox, the guest prelude, the host vocabulary and its declarations |

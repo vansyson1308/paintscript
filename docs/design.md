@@ -8,7 +8,7 @@ paintscript turns code into paintings: opaque body color, glazes, and transparen
 |:---|:---|:---|
 | Color | `src/color/` | sRGB ↔ 8-band reflectance spectra, OKLab, the `Color` values scripts receive |
 | Paint | `src/paint/` | Kubelka–Munk absorption (K) and scattering (S) per paint kind, film layering, mixing by parts |
-| Brush | `src/brush/` | Brush and stroke types, path resampling, the strand kernel |
+| Brush | `src/brush/` | Brush and stroke types, path resampling, the strand kernel, the wash kernel |
 | Canvas | `src/canvas/` | Weave, dry base (reflectance, height), one wet film (K, S, volume, cover) |
 | Render | `src/render/` | Lit 8-bit render, views (color, squint, value, relief, wet, reference, difference) |
 | Script | `src/script/` | The QuickJS sandbox, the guest prelude, the host vocabulary, its declarations |
@@ -40,6 +40,20 @@ A stroke is a footprint of strands swept along a centripetal Catmull-Rom spline 
 - **A round, soft, or filbert stroke shorter than its footprint reaches past the ends of its path,** by less as the path lengthens and not at all once it is twice the footprint. *Why:* the rounded ends fit inside the path, so a 2 px touch painted a sliver where a dab painted a full disc.
 - **Surface contact.** A dry brush thins evenly on a smooth panel. With `relief` above zero, light contact also responds to dried film height relative to four neighbors a brush radius away. This lets a brush catch a ridge while leaving a uniform coat alone. The default of zero preserves existing strokes. `fine_weave` and `coarse_weave` vary thread width, height, slubbing, and drift from the canvas seed so dry brush catches an irregular linen grain; `paper` uses isotropic multi-scale noise for cold-press tooth.
 - **Every stroke is measured** (covered, gaps, mixed, picked up, length, changed bounds) through a per-pixel mark buffer whose base value only grows, so measurements stay unique across reverts.
+
+## Washes
+
+`wash()` floods outlines with one puddle of transparent paint. The script draws every outline, so it is a medium and not a shape or a fill: what the engine adds is how water behaves. The puddle's cover is the outline blurred by `edge`, pushed in and out by seeded noise, and cut back to a crisp or soft rim; pigment then varies with the noise, the weave, and the distance to a drying edge.
+
+- **A wash is wet film like any other.** It mixes into the pixel's K, S, volume, and cover by the same rules as a stroke. *Why:* a brush has to drag it, `dry()` has to set it, and a wash over dry body color has to glaze it.
+- **Pigment sixteen times as strong in a sixteenth of the volume.** A full wash is 0.05 deep, where a loaded stroke is about 0.5. *Why:* film volume becomes relief when it dries, and a stain should not catch the light.
+- **How wet the ground is decides the edge.** Wet volume, softened over a third of `bleed`, moves each pixel from the crisp outline to one blurred by `bleed`, and turns off the dark rim there. *Why:* one rule gives wet on dry, wet in wet, and lost-and-found edges where a wash crosses from one to the other. Clear water is a wash without a color, so a script wets the paper by painting it.
+- **`keep` holds ground back after everything else.** *Why:* transparent paint cannot get lighter, so the lights have to be planned, as with masking fluid.
+- **A wash counts as one stroke** toward the `strokes` limit, and the timelapse gives it time by the size of its bounds. It is reported apart in `stats.washes`, so journals and stats of paintings without washes are unchanged.
+
+## Kits
+
+A kit is a passage under `kits/` that saves helpers and lays no paint. `scene.js` turns meters into outlines and paths on the canvas. *Why:* perspective, arches, and reflections are arithmetic a script should not have to rediscover, but shapes stay out of the engine and its vocabulary. A kit travels inside the journal as a passage, so a painting that uses one still replays from its own record. It rounds canvas points to 1/64 px, so the last bit of a sine never moves a point across a pixel boundary.
 
 ## The sandbox
 
