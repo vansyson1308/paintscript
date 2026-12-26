@@ -55,6 +55,10 @@ A stroke is a footprint of strands swept along a centripetal Catmull-Rom spline 
 
 A kit is a passage under `kits/` that saves helpers and lays no paint. `scene.js` turns meters into outlines and paths on the canvas. *Why:* perspective, arches, and reflections are arithmetic a script should not have to rediscover, but shapes stay out of the engine and its vocabulary. A kit travels inside the journal as a passage, so a painting that uses one still replays from its own record. It rounds canvas points to 1/64 px, so the last bit of a sine never moves a point across a pixel boundary.
 
+`head.js` does the same for a portrait, where flat outlines give a poster and not a face: values, cast shadows, and the direction of a stroke all come from the form. It draws a parametric head into a buffer a quarter of the canvas's size and answers questions about it; the script turns the answers into color. *Why a surface and not a picture:* it can be turned, lit, and given another person's measurements, and nothing in it is copied from a photograph.
+
+`toward.js` paints toward a function from point to color, reading the canvas back with `at()`. *Why a function and not a second canvas:* a script can build it from geometry, a palette, or `ref`, and return null where it has nothing to say. Strokes follow the direction in which the wanted color changes least, stop where it drifts, and narrow at an edge, so one rule serves a cheek, a collar, and a wall.
+
 ## The sandbox
 
 Scripts run in the QuickJS-ng WebAssembly module from `quickjs-wasi`. The engine compiles the module once, then instantiates it synchronously for each passage so `Painting.run()` stays synchronous. The adapter uses the module's typed exports directly, so the dependency is pinned.

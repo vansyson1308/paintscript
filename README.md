@@ -150,6 +150,24 @@ wash({ area: sc.inWater(-0.5).box({ w: 5, d: 4, y1: 3 }).face('front'), color: '
 
 [Khuê Văn Các](examples/#khuê-văn-các) uses both.
 
+### Build a head and paint toward it
+
+[`kits/head.js`](kits/head.js) saves `head`: a head as a surface in centimeters, turned and lit, that says what is at any canvas point, how much light it gets, and which feature it belongs to. [`kits/toward.js`](kits/toward.js) saves `toward`: give it the color you want at each point and a brush width, and it lays strokes along the form where the painting is still off. Neither holds a color or a likeness.
+
+```js
+const h = helper('head')({ x: 700, y: 830, scale: 45, turn: -0.3 });
+const want = (x, y) => {
+  const p = h.at(x, y);                    // { part, x, y, nx, ny, nz, key, air } or null
+  return p ? [0.3 + 0.6 * p.key, 0.04, 0.05] : [0.45, 0, 0.02];  // OKLab
+};
+for (const width of [90, 40, 16]) {
+  helper('toward')(want, { width });
+  dry();
+}
+```
+
+[Portrait](examples/#portrait) uses both.
+
 ### Compare a crop
 
 With a reference attached, use the same canvas coordinates for all three views.
@@ -255,7 +273,7 @@ Runs on Node ≥22 and Bun. The sandbox is QuickJS compiled to WebAssembly, so t
 | `src/color/` | sRGB ↔ 8-band spectra, OKLab, the `Color` values scripts receive |
 | `src/paint/` | How each kind of paint absorbs and scatters light (the Kubelka–Munk model), mixing, layering |
 | `src/brush/` | Brush and stroke types, path resampling, the bristle kernel, the wash kernel |
-| `kits/` | Passages that save helpers to paint with: `scene.js` |
+| `kits/` | Passages that save helpers to paint with: `scene.js`, `head.js`, `toward.js` |
 | `src/canvas/` | Weave, dry base, wet film |
 | `src/render/` | Lit render and the view modes |
 | `src/script/` | The QuickJS sandbox, the guest prelude, the host vocabulary and its declarations |
