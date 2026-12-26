@@ -1,7 +1,5 @@
 // Last: the well's edge, two students in white, falling leaves, and light on the water.
 const { U, sc, LEVEL, WELL_Z, S, pick, lerp, px } = helper('place')();
-const W = canvas.width,
-  H = canvas.height;
 // two graduates in white áo dài
 const lady = (x, z, turn, hat) => {
   const [fx, fy] = sc.point(x, 0, z),

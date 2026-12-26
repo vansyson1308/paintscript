@@ -6,7 +6,16 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["src/**", "scripts/**", "tests/**", "examples/**", "kits/**", "*.json", "*.ts", "!dist"]
+    "includes": [
+      "src/**",
+      "scripts/**",
+      "tests/**",
+      "examples/**",
+      "kits/**",
+      "*.json",
+      "*.ts",
+      "!dist"
+    ]
   },
   "formatter": {
     "enabled": true,

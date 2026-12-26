@@ -566,7 +566,9 @@ helper('pavilion', (sc, { tone = (c) => c, far = false } = {}) => {
         });
       }
       const frame = room.rect('front', sl, sr, sb, st);
-      frame.forEach((p, k) => line(p, frame[(k + 1) % 4], 2, T(gold[0]), { type: 'round' }));
+      frame.forEach((p, k) => {
+        line(p, frame[(k + 1) % 4], 2, T(gold[0]), { type: 'round' });
+      });
     }
     for (const u of [0.12, 0.88]) {
       coat(room.rect(face, u - 0.045, u + 0.045, 0.45, 1.62), v, 6, () =>
@@ -864,16 +866,14 @@ helper('wellside', (sc, { tone = (c) => c, far = false } = {}) => {
   coat(face, null, 11, () => T('#a8926f', '#968563', '#b59c76', '#87805f'), { length: 60 });
   dry();
   const X = (x) => (x - X0) / (X1 - X0);
-  {
-    for (let h = 0.06; h < -LEVEL; h += 0.11)
-      for (let x = X0 + rand(0, 0.3); x < X1; x += rand(0.24, 0.34)) {
-        const c = T('#b59a74', '#94836a', '#7d7d5c', '#a67f5c', '#676a50');
-        S([wall.front(X(x), h), wall.front(X(x + 0.22), h)], 6.4, c, {
-          end: 'stop',
-          load: rand(0.4, 1),
-        });
-      }
-  }
+  for (let h = 0.06; h < -LEVEL; h += 0.11)
+    for (let x = X0 + rand(0, 0.3); x < X1; x += rand(0.24, 0.34)) {
+      const c = T('#b59a74', '#94836a', '#7d7d5c', '#a67f5c', '#676a50');
+      S([wall.front(X(x), h), wall.front(X(x + 0.22), h)], 6.4, c, {
+        end: 'stop',
+        load: rand(0.4, 1),
+      });
+    }
   dry();
   wash({
     area: face,
