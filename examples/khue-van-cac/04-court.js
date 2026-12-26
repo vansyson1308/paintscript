@@ -25,12 +25,12 @@ const [u0, h0, rows, n] = [0.3, 0.45, 8, 7];
 for (let row = 0; row < rows; row++)
   for (let i = 0; i < n; i++) {
     const off = Math.abs(i - n / 2 + 0.5) / n + Math.abs(row - rows / 2 + 0.5) / rows;
-    if (off + 0.5 * noise(i * 0.9 + u0 * 90, row * 0.9) > 0.42) continue;
+    if (off + 0.9 * noise(i * 0.9 + u0 * 90, row * 0.9) > 0.42) continue;
     const u = u0 + (i + (row % 2) / 2 - n / 2) * 0.0112,
       h = h0 + row * 0.135;
     bricks.push(wall.rect('front', u, u + 0.0098 + rand(-0.0008, 0.0004), h, h + 0.1));
   }
-W(bricks, G.brick, 0.3, { keep, step: 5, edge: 0.9, pool: 0.4, uneven: 0.4 });
+W(bricks, G.brick, 0.17, { keep, step: 5, edge: 1.5, pool: 0.2, uneven: 0.8, bloom: 40 });
 dry();
 const yard = [P(-11, 0, M.wellZ), P(13, 0, M.wellZ), P(13, 0, B), P(-11, 0, B)];
 W(yard, G.yard, 0.6, { keep, sink: 0.1, edge: 1.4 });
