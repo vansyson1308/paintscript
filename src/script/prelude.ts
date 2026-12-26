@@ -43,6 +43,7 @@ export const PRELUDE = `(() => {
   });
   define('brush', (name, spec) => call('brush', [name, spec]));
   define('stroke', (spec) => call('stroke', [spec]));
+  define('wash', (spec) => call('wash', [spec]));
   define('mix', (...parts) => call('mix', parts));
   define('palette', (name, color) => call('palette', [name, color]));
   define('dry', (region) => { call('dry', [region]); });

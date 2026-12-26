@@ -30,8 +30,8 @@ const TEXTURE_PARAMS: Record<Texture, { amp: number; period: number }> = {
 const NOISE_GX = [1, -1, 1, -1, 1, -1, 0, 0];
 const NOISE_GY = [1, 1, -1, -1, 0, 0, 1, -1];
 
-/** Seeded 2D gradient noise in [-1, 1] on a unit lattice, for irregular weave and paper grain. */
-function makeNoise2D(seed: number): (x: number, y: number) => number {
+/** Seeded 2D gradient noise in [-1, 1] on a unit lattice, for irregular weave, paper grain, and washes. */
+export function makeNoise2D(seed: number): (x: number, y: number) => number {
   const r = rng(seed);
   const p = Array.from({ length: 256 }, (_, i) => i);
   for (let i = 255; i > 0; i--) {

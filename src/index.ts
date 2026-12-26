@@ -55,7 +55,7 @@ export {
   type ViewMode,
   type ViewOptions,
 } from './render/view.js';
-export type { StrokeEvent, StrokeReport } from './script/vocabulary.js';
+export type { StrokeEvent, StrokeReport, WashReport } from './script/vocabulary.js';
 export { VOCABULARY_DTS } from './script/vocabulary-dts.js';
 export { renderTimelapse, type Timelapse, type TimelapseOptions } from './timelapse/timelapse.js';
 export { VERSION } from './version.js';

@@ -121,7 +121,7 @@ export interface RunOptions {
   expectCheckpoint?: number;
   /** Kept with the run in the history. */
   label?: string;
-  /** Called after each stroke lands. */
+  /** Called after each stroke or wash lands. */
   onStroke?: (stroke: StrokeEvent) => void;
 }
 
@@ -143,6 +143,8 @@ export interface RunStats {
   /** Wall time, ms. */
   ms: number;
   strokes: number;
+  /** `wash()` calls. */
+  washes: number;
   /** Share of the canvas holding wet paint when the run ended. */
   wetShare: number;
 }
@@ -400,6 +402,7 @@ export class Painting {
         stats: {
           strokes: session.strokes.length,
           emptyStrokes: session.strokes.filter((s) => !s.deposited).length,
+          washes: session.washes.length,
           dries: session.dries,
           ms: Math.round(ms),
           wetShare: this.canvas.wetShare(),
@@ -682,7 +685,9 @@ export class Painting {
       code,
       ...(label !== undefined && { label }),
       strokes: session.strokes.length,
-      brushwork: session.strokes.reduce((s, r) => s + brushwork(r.length, r.width), 0),
+      brushwork:
+        session.strokes.reduce((s, r) => s + brushwork(r.length, r.width), 0) +
+        session.washes.reduce((s, [length, width]) => s + brushwork(length, width), 0),
       before,
       undo,
     });

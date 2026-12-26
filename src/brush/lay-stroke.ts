@@ -110,7 +110,7 @@ function coverPerArea(width: number): number {
 }
 
 /** How much light `volume` of the paint at offset `o` stops on its way in and back out: 0 is clear, and past about 3 little shows through. */
-function depthOf(K: Float32Array, S: Float32Array, o: number, volume: number): number {
+export function depthOf(K: Float32Array, S: Float32Array, o: number, volume: number): number {
   let sum = 0;
   for (let b = 0; b < NB; b++) sum += 2 * K[o + b]! + S[o + b]!;
   return (sum / NB) * volume;
@@ -126,7 +126,7 @@ const hides = (cover: number, depth: number) => cover * (1 - exp(-depth / cover)
  * ground by landing. `depth` is how much the old film stops, `added` the new paint, and
  * `share` how much of the pixel the new paint sweeps (`Infinity` for all of it, over and over).
  */
-function coverAfter(cover: number, depth: number, share: number, added: number): number {
+export function coverAfter(cover: number, depth: number, share: number, added: number): number {
   const total = depth + added;
   // clear on clear: nothing shows either way
   if (total < 1e-6) return Math.min(1, cover + share);
