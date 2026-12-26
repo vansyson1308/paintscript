@@ -1,6 +1,6 @@
 /**
  * @fileoverview The script vocabulary as the host implements it. Each function a script
- * calls (brush, stroke, mix, palette, dry, at, wet, height, ref.at, ref.edge, diff,
+ * calls (brush, stroke, wash, mix, palette, dry, at, wet, height, ref.at, ref.edge, diff,
  * show, log) checks its arguments with a message naming the function and the field,
  * acts on the canvas, saves what it is about to change for undo, and records what the
  * run did for its report.
@@ -20,6 +20,13 @@ import {
 } from '../arguments.js';
 import { BRUSH_TYPES, type BrushSpec, STROKE_ENDS, type StrokeSpec } from '../brush/brush.js';
 import { layStroke } from '../brush/lay-stroke.js';
+import {
+  type GradedLoad,
+  layWash,
+  type Outline,
+  WASH_PAINTS,
+  type WashSpec,
+} from '../brush/lay-wash.js';
 import type { PathPoint } from '../brush/path.js';
 import { type Canvas, type PixelRect, unionRect } from '../canvas/canvas.js';
 import { type Color, describeSpectrum, toSpectrum } from '../color/color.js';
@@ -88,7 +95,14 @@ export interface StrokeReport {
   pickedUp: number;
 }
 
-/** A stroke that just landed, as a run's `onStroke` hook sees it. */
+/** What one wash did, as `wash()` returns it. */
+export interface WashReport {
+  bbox: Region | null;
+  covered: number;
+}
+
+/** A stroke that just landed, as a run's `onStroke` hook sees it. A wash is reported
+ * as one stroke as long and as wide as its bounds. */
 export interface StrokeEvent extends StrokeReport {
   /** Brush width, px. */
   width: number;
@@ -108,6 +122,21 @@ const STROKE_KEYS = [
   'relief',
   'thinner',
 ] as const;
+const WASH_KEYS = [
+  'area',
+  'bleed',
+  'bloom',
+  'charge',
+  'color',
+  'edge',
+  'grain',
+  'keep',
+  'load',
+  'paint',
+  'pool',
+  'rough',
+  'uneven',
+] as const;
 const BRUSH_KEYS = [
   'reservoir',
   'splay',
@@ -119,6 +148,8 @@ const BRUSH_KEYS = [
 ] as const;
 const REGION_KEYS = ['h', 'w', 'x', 'y'] as const;
 const MAX_PATH_POINTS = 10_000;
+/** Points across every outline of one wash, `area` and `keep` together. */
+const MAX_WASH_POINTS = 20_000;
 const MAX_NAME = 64;
 /** Brushes a painting keeps, and palette colors: names live in the host, outside the script's heap cap. */
 const MAX_NAMES = 1000;
@@ -129,6 +160,7 @@ const LISTED_NAMES = 40;
 /** Largest `maxSide` a script's `show()` takes. */
 const MAX_SHOW_SIDE = 4096;
 const DEFAULT_DIFF_CELL = 32;
+const EMPTY_WASH: WashReport = { bbox: null, covered: 0 };
 const EMPTY_STROKE: StrokeReport = {
   bbox: null,
   covered: 0,
@@ -142,6 +174,8 @@ const utf8 = new TextEncoder();
 /** One run's vocabulary and what it recorded. */
 export class RunSession {
   readonly strokes: StrokeRecord[] = [];
+  /** Washes laid, each as [width, height] of its bounds, px. */
+  readonly washes: [number, number][] = [];
   dries = 0;
   readonly views: View[] = [];
   viewsDropped = 0;
@@ -174,6 +208,7 @@ export class RunSession {
       helper: (a) => this.helper(a),
       brush: (a) => this.brush(a),
       stroke: (a) => this.stroke(a),
+      wash: (a) => this.wash(a),
       mix: (a) => this.mix(a),
       palette: (a) => this.palette(a),
       dry: (a) => this.dry(a),
@@ -263,7 +298,7 @@ export class RunSession {
   private stroke(args: unknown[]): StrokeReport {
     const where = 'stroke()';
     const { canvas, undo, limits } = this.env;
-    if (this.strokes.length >= limits.strokes) {
+    if (this.strokes.length + this.washes.length >= limits.strokes) {
       this.strokeCapHit = true;
       return EMPTY_STROKE;
     }
@@ -317,14 +352,76 @@ export class RunSession {
       mixed: result.mixed,
       pickedUp: result.pickedUp,
     };
+    this.report({ ...report, width: brush.width });
+    return report;
+  }
+
+  private wash(args: unknown[]): WashReport {
+    const where = 'wash()';
+    const { canvas, undo, limits } = this.env;
+    if (this.strokes.length + this.washes.length >= limits.strokes) {
+      this.strokeCapHit = true;
+      return EMPTY_WASH;
+    }
+    if (args[0] == null || typeof args[0] !== 'object' || Array.isArray(args[0]))
+      fail('invalid_wash', where, 'takes one object: { area, color?, ... }');
+    const o = options(args[0], where, WASH_KEYS, 'invalid_wash');
+    const area = this.readOutlines(o.area, where, 'area', MAX_WASH_POINTS);
+    const points = area.reduce((n, outline) => n + outline.length, 0);
+    const spec: WashSpec = { area };
+    if (o.keep != null)
+      spec.keep = this.readOutlines(o.keep, where, 'keep', MAX_WASH_POINTS - points);
+    if (o.color != null) spec.color = this.color(o.color, `${where} color`);
+    const paint = optEnum(o, 'paint', WASH_PAINTS, where, 'invalid_wash');
+    if (paint) spec.paint = paint;
+    if (!spec.color && paint && paint !== 'medium')
+      fail('invalid_wash', where, `a ${paint} wash needs a color; without one it is clear water`);
+    if (o.charge != null) {
+      if (!spec.color) fail('invalid_wash', where, 'charge needs a color to run into');
+      if (!Array.isArray(o.charge) || o.charge.length !== 2)
+        fail('invalid_wash', where, `charge must be [color, share 0–1] (got ${shown(o.charge)})`);
+      spec.charge = {
+        color: this.color(o.charge[0], `${where} charge`),
+        share: number(o.charge[1], where, 'charge share', 0, 1, 'invalid_wash'),
+      };
+    }
+    if (o.load != null) spec.load = this.readLoad(o.load, where);
+    for (const key of ['rough', 'pool', 'grain', 'uneven'] as const) {
+      const v = optNumber(o, key, where, 0, 1, 'invalid_wash');
+      if (v !== undefined) spec[key] = v;
+    }
+    for (const [key, min, max] of [
+      ['edge', 0, 200],
+      ['bleed', 0, 400],
+      ['bloom', 4, 4096],
+    ] as const) {
+      const v = optNumber(o, key, where, min, max, 'invalid_wash');
+      if (v !== undefined) spec[key] = v;
+    }
+    const result = layWash(canvas, spec, {
+      beforeWrite: (rect) => undo.save(rect, ['film', 'volume']),
+      shouldStop: this.env.stopped,
+    });
+    const report: WashReport = {
+      bbox: result.bbox && rectToRegion(result.bbox),
+      covered: result.covered,
+    };
+    const { w: length, h: width } = report.bbox ?? { w: 0, h: 0 };
+    this.washes.push([length, width]);
+    if (result.bbox) this.touch(result.bbox);
+    this.report({ ...report, gaps: 0, length, mixed: 0, pickedUp: 0, width });
+    return report;
+  }
+
+  /** Tell the run's `onStroke` hook what landed. */
+  private report(stroke: StrokeEvent): void {
     try {
-      this.env.onStroke?.({ ...report, width: brush.width });
+      this.env.onStroke?.(stroke);
     } catch (error) {
       // Callback failures belong to the host even when the callback threw a PaintscriptError.
       this.hostFailure = { error };
       throw error;
     }
-    return report;
   }
 
   private mix(args: unknown[]): Color {
@@ -554,6 +651,66 @@ export class RunSession {
         `path runs ${Math.round(length)} px; a stroke runs at most ${maxLength} px (20 × (width + height)), so split it`,
       );
     return v as PathPoint[];
+  }
+
+  /** One outline, or an array of them, holding at most `cap` points between them. */
+  private readOutlines(v: unknown, where: string, key: string, cap: number): Outline[] {
+    const form = 'an outline of 3 or more [x, y] points, or an array of outlines';
+    if (!Array.isArray(v) || !v.length)
+      fail('invalid_wash', where, `${key} must be ${form} (got ${shown(v)})`);
+    const single = Array.isArray(v[0]) && typeof v[0][0] === 'number';
+    const outlines: unknown[] = single ? [v] : v;
+    const { width: W, height: H } = this.env.canvas;
+    let points = 0;
+    outlines.forEach((outline, n) => {
+      const label = single ? key : `${key}[${n}]`;
+      if (!Array.isArray(outline) || outline.length < 3)
+        fail('invalid_wash', where, `${label} must be ${form} (got ${shown(outline)})`);
+      points += outline.length;
+      if (points > cap)
+        fail(
+          'invalid_wash',
+          where,
+          `area and keep hold more than ${MAX_WASH_POINTS} points; split the wash`,
+        );
+      outline.forEach((p: unknown, i) => {
+        if (
+          !Array.isArray(p) ||
+          p.length !== 2 ||
+          !p.every((c) => typeof c === 'number' && Number.isFinite(c))
+        )
+          fail('invalid_wash', where, `${label}[${i}] must be [x, y] (got ${shown(p)})`);
+        const [x, y] = p as [number, number];
+        if (x < -W || x > 2 * W || y < -H || y > 2 * H)
+          fail(
+            'invalid_wash',
+            where,
+            `${label}[${i}] (${x}, ${y}) is more than a canvas width or height off the ${W}×${H} canvas`,
+          );
+      });
+    });
+    return outlines as Outline[];
+  }
+
+  /** A wash's load: one number, or two [x, y, load] points it shifts between. */
+  private readLoad(v: unknown, where: string): number | GradedLoad {
+    if (typeof v === 'number') return number(v, where, 'load', 0, 1, 'invalid_wash');
+    const { from, to } = options(v, `${where} load`, ['from', 'to'], 'invalid_wash');
+    const end = (p: unknown, key: string): [number, number, number] => {
+      if (
+        !Array.isArray(p) ||
+        p.length !== 3 ||
+        !p.every((c) => typeof c === 'number' && Number.isFinite(c))
+      )
+        fail(
+          'invalid_wash',
+          where,
+          `load must be a number, or { from, to } as [x, y, load] points (got ${key} ${shown(p)})`,
+        );
+      const [x, y, load] = p as [number, number, number];
+      return [x, y, number(load, where, `load ${key}`, 0, 1, 'invalid_wash')];
+    };
+    return { from: end(from, 'from'), to: end(to, 'to') };
   }
 
   /** A color argument: a palette name, or any form `toSpectrum` reads. */

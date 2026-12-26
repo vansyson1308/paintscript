@@ -132,6 +132,52 @@ declare function brush(): Record<string, BrushSpec>;
 /** Lay one stroke. It mixes with wet paint it crosses and sits cleanly on dry paint. */
 declare function stroke(options: StrokeOptions): StrokeResult;
 
+/** A closed outline in canvas px, joined last to first. You draw every one: there are no ready-made shapes. */
+type Outline = Array<[number, number]>;
+
+interface WashOptions {
+  /** Where the puddle stands: one outline or many, up to 20,000 points with \`keep\`. Overlaps merge into one puddle. */
+  area: Outline | Outline[];
+  /** Ground held back, as if masked before painting: how a wash leaves clean lights. */
+  keep?: Outline | Outline[];
+  /** Absent: clear water, which wets the ground so the next wash runs into it. */
+  color?: ColorInput;
+  /** A second color dropped in while wet, [color, share 0–1]: the two drift into each other. */
+  charge?: [color: ColorInput, share: number];
+  /** glaze (default): a stain that only filters the ground; full load over white is the color itself. transparent: a little body. medium: clear water. */
+  paint?: 'glaze' | 'transparent' | 'medium';
+  /** Strength 0–1, or graded between two points [x, y, load]. Default 0.7. Lay a second wash over a dry one to go deeper. */
+  load?: number | { from: [number, number, number]; to: [number, number, number] };
+  /** Softness of the edge on dry ground, px, 0–200. Default 1. */
+  edge?: number;
+  /** How far the edge runs where the ground is already wet, px, 0–400. Default 24; 0 never runs. */
+  bleed?: number;
+  /** 0–1. How much the edge wanders. Default 0.4. */
+  rough?: number;
+  /** 0–1. Pigment gathered in a darker rim as the edge dries. Default 0.4. */
+  pool?: number;
+  /** 0–1. Pigment settled in the hollows of the weave (none on a smooth panel). Default 0.3. */
+  grain?: number;
+  /** 0–1. Uneven drying across the puddle. Default 0.3. */
+  uneven?: number;
+  /** Size of those uneven patches, px, 4–4096. Default 70. */
+  bloom?: number;
+}
+
+interface WashResult {
+  /** Pixels that took paint or water. */
+  covered: number;
+  /** Bounds of what changed, or null. */
+  bbox: Region | null;
+}
+
+/**
+ * Float one transparent wash, or clear water, inside outlines you draw. It joins the wet
+ * film: strokes drag it, dry() sets it, and over dry body color it glazes. It never
+ * covers: light comes from the ground, so work light to dark and hold lights with \`keep\`.
+ */
+declare function wash(options: WashOptions): WashResult;
+
 /** Mix paints by parts (Kubelka–Munk, as on a palette): mix(['#1c3f94', 2], '#f2efe6') is 2 parts blue to 1 white. Zero parts leaves a color out. */
 declare function mix(...parts: Array<ColorInput | [color: ColorInput, parts: number]>): Color;
 

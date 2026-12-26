@@ -262,7 +262,7 @@ async function timelapse(
 
 function report(io: CliIo, file: string, r: RunResult) {
   const s = r.stats;
-  const head = `${basename(file)}: ${s.strokes} strokes, ${s.dries} dries, ${s.ms} ms, ${Math.round(s.wetShare * 100)}% wet`;
+  const head = `${basename(file)}: ${s.strokes} strokes, ${s.washes ? `${s.washes} washes, ` : ''}${s.dries} dries, ${s.ms} ms, ${Math.round(s.wetShare * 100)}% wet`;
   switch (r.status) {
     case 'completed':
       io.out(`${head}\n`);

@@ -10,6 +10,7 @@ export type PaintscriptErrorCode =
   | 'invalid_brush'
   | 'unknown_brush'
   | 'invalid_stroke'
+  | 'invalid_wash'
   | 'invalid_region'
   | 'invalid_options'
   | 'invalid_image'
