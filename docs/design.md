@@ -57,6 +57,8 @@ A kit is a passage under `kits/` that saves helpers and lays no paint. `scene.js
 
 `head.js` does the same for a portrait, where flat outlines give a poster and not a face: values, cast shadows, and the direction of a stroke all come from the form. It draws a parametric head into a buffer a quarter of the canvas's size and answers questions about it; the script turns the answers into color. *Why a surface and not a picture:* it can be turned, lit, and given another person's measurements, and nothing in it is copied from a photograph.
 
+`likeness.js` measures a person for `head.js`. Marks on several pictures go in; the pose of the head in each picture and one shape for all of them come out, solved together by damped least squares with an average head as the prior. *Why several pictures:* a lens, a pose, and an expression change one face more than two faces differ, so a single picture fits the moment and not the person. *Why the check is a number:* an error of proportion costs one edit before the paint and the whole painting after it, and the eye that drew it no longer sees it. The kit reads no images and keeps no person's numbers; the marks come from whoever holds the pictures. It measures shape only, and a likeness also needs the light and dark of the features, which the script supplies.
+
 `toward.js` paints toward a function from point to color, reading the canvas back with `at()`. *Why a function and not a second canvas:* a script can build it from geometry, a palette, or `ref`, and return null where it has nothing to say. Strokes follow the direction in which the wanted color changes least, stop where it drifts, and narrow at an edge, so one rule serves a cheek, a collar, and a wall.
 
 ## The sandbox
