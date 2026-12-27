@@ -181,7 +181,7 @@ const h = helper('head')({ x: 700, y: 830, scale: 45, turn: -0.3, ...head });
 log(check(head, views).features.slice(0, 5));  // the worst first
 ```
 
-[`kits/hair.js`](kits/hair.js) saves `hair`, which paints hair by the lock: strands side by side that end in points, catch the light in places, and let single hairs run on. [`kits/compare.js`](kits/compare.js) saves `compare`: name the parts of the picture, and it says how far each is from the color you want there and which way to move it, the worst first.
+[`kits/hair.js`](kits/hair.js) saves `hair`, which paints hair by the lock: strands side by side that end in points, catch the light in places, and let single hairs run on. Its `sheet` fills a whole fall of hair between guide lines, in tufts that part toward the tips. [`kits/compare.js`](kits/compare.js) saves `compare`: name the parts of the picture, and it says how far each is from the color you want there and which way to move it, the worst first.
 
 ```js
 const { lock, strand } = helper('hair')();
