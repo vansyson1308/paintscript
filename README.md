@@ -181,6 +181,15 @@ const h = helper('head')({ x: 700, y: 830, scale: 45, turn: -0.3, ...head });
 log(check(head, views).features.slice(0, 5));  // the worst first
 ```
 
+[`kits/hair.js`](kits/hair.js) saves `hair`, which paints hair by the lock: strands side by side that end in points, catch the light in places, and let single hairs run on. [`kits/compare.js`](kits/compare.js) saves `compare`: name the parts of the picture, and it says how far each is from the color you want there and which way to move it, the worst first.
+
+```js
+const { lock, strand } = helper('hair')();
+lock([[640, 420, 20], [540, 480, 50], [480, 640, 30], [470, 780, 2]], { tone: [0.2, 0.28, 0.22] });  // x, y, half width
+const compare = helper('compare');
+log(compare(want, { eye: { x: 560, y: 700, w: 130, h: 70 }, mouth: { x: 610, y: 930, w: 170, h: 90 } }));
+```
+
 ### Compare a crop
 
 With a reference attached, use the same canvas coordinates for all three views.
@@ -286,7 +295,7 @@ Runs on Node ≥22 and Bun. The sandbox is QuickJS compiled to WebAssembly, so t
 | `src/color/` | sRGB ↔ 8-band spectra, OKLab, the `Color` values scripts receive |
 | `src/paint/` | How each kind of paint absorbs and scatters light (the Kubelka–Munk model), mixing, layering |
 | `src/brush/` | Brush and stroke types, path resampling, the bristle kernel, the wash kernel |
-| `kits/` | Passages that save helpers to paint with: `scene.js`, `head.js`, `toward.js` |
+| `kits/` | Passages that save helpers to paint with: `scene.js`, `head.js`, `likeness.js`, `toward.js`, `hair.js`, `compare.js` |
 | `src/canvas/` | Weave, dry base, wet film |
 | `src/render/` | Lit render and the view modes |
 | `src/script/` | The QuickJS sandbox, the guest prelude, the host vocabulary and its declarations |

@@ -61,6 +61,10 @@ A kit is a passage under `kits/` that saves helpers and lays no paint. `scene.js
 
 `toward.js` paints toward a function from point to color, reading the canvas back with `at()`. *Why a function and not a second canvas:* a script can build it from geometry, a palette, or `ref`, and return null where it has nothing to say. Strokes follow the direction in which the wanted color changes least, stop where it drifts, and narrow at an edge, so one rule serves a cheek, a collar, and a wall.
 
+`hair.js` lays hair as locks. *Why not through `toward`:* hair is read from the run of its strands and the way a lock ends, and a function from point to color has neither. Strands share a shade and a length in tufts of four, so a lock ends ragged and not cut.
+
+`compare.js` puts numbers on "still not right". For each named part it gives the mean color distance, the correlation of lights and darks, and the shift that would make them agree best. *Why part by part:* one score for the whole picture hides which feature got worse when another got better, and correcting by opinion alone goes round in circles. It says how near the painting is to the picture in mind, not whether that picture is the right one.
+
 ## The sandbox
 
 Scripts run in the QuickJS-ng WebAssembly module from `quickjs-wasi`. The engine compiles the module once, then instantiates it synchronously for each passage so `Painting.run()` stays synchronous. The adapter uses the module's typed exports directly, so the dependency is pinned.
