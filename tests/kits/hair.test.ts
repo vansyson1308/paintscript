@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Painting } from '../../src/index.js';
 
 const KIT = readFileSync(new URL('../../kits/hair.js', import.meta.url), 'utf8');
+const GUIDES = `[[[40, 30], [30, 100], [40, 190]], [[90, 26], [96, 100], [80, 190]]]`;
 const LOCK = `[[80, 30, 16], [70, 80, 22], [76, 130, 14], [90, 180, 2]]`;
 
 async function start() {
@@ -11,7 +12,9 @@ async function start() {
   return p;
 }
 const paint = (p: Painting, code: string) => {
-  const r = p.run(`const { lock, strand } = helper('hair')(); ${code}`, { defaultView: false });
+  const r = p.run(`const { lock, strand, sheet } = helper('hair')(); ${code}`, {
+    defaultView: false,
+  });
   expect(r).toMatchObject({ status: 'completed' });
   return JSON.parse(r.log);
 };
@@ -58,6 +61,49 @@ describe('hair kit', () => {
          log([at(70, 70).hex, at(78, 120).hex, at(29, 100).hex])`,
       );
     expect(await run()).toEqual(await run());
+  });
+
+  it('fills the ground between guide lines and no further', async () => {
+    const [laid, inside, outside] = paint(
+      await start(),
+      `const n = sheet(${GUIDES}, { count: 90, width: 5 });
+       const dark = (x0, x1) => { let n = 0; for (let x = x0; x < x1; x++) if (at(x, 80).oklab.l < 0.5) n++; return n; };
+       log([n, dark(38, 86), dark(108, 160)])`,
+    );
+    expect(laid).toBe(90);
+    expect(inside).toBeGreaterThan(36);
+    expect(outside).toBe(0);
+  });
+
+  it('parts into locks toward the tips', async () => {
+    const [root, tip] = paint(
+      await start(),
+      `sheet(${GUIDES}, { count: 72, width: 3, gather: 0.05, to: [0.7, 1] });
+       const bare = (y) => { let n = 0; for (let x = 44; x < 80; x++) if (at(x, y).oklab.l > 0.55) n++; return n; };
+       log([bare(60), bare(176)])`,
+    );
+    expect(tip).toBeGreaterThan(root + 5);
+  });
+
+  it('lays the same sheet from the same seed', async () => {
+    const run = async () =>
+      paint(
+        await start(),
+        `sheet(${GUIDES}, { count: 40 }); log([at(50, 70).hex, at(64, 120).hex, at(80, 150).hex])`,
+      );
+    expect(await run()).toEqual(await run());
+  });
+
+  it('refuses a sheet with one guide, no strands or no width', async () => {
+    const p = await start();
+    for (const code of [
+      `sheet([[[1, 1], [2, 9]]])`,
+      `sheet(${GUIDES}, { count: 0 })`,
+      `sheet(${GUIDES}, { width: 0 })`,
+    ])
+      expect(p.run(`const { sheet } = helper('hair')(); ${code}`)).toMatchObject({
+        status: 'script_error',
+      });
   });
 
   it('refuses a path of one point and a brush with no width', async () => {
