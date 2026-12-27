@@ -12,6 +12,14 @@
  *   const { lock, strand } = helper('hair')();
  *   lock([[400, 200, 20], [300, 260, 50], [240, 420, 30], [230, 560, 2]], { tone: [0.2, 0.28, 0.22] });
  *   strand([[410, 200], [360, 260], [340, 380]], { width: 3 });
+ *
+ * Where a whole head of hair falls one way, `sheet` fills the ground between guide lines
+ * instead: two or more paths, each from root to tip, side by side. Strands run between them in
+ * tufts that share a tone, spread at the root and gather at the tip, so locks part by
+ * themselves and skin shows between them. Lay a wide, dark sheet and then a thin, lighter one.
+ *
+ *   const { sheet } = helper('hair')();
+ *   sheet([[[300, 200], [240, 320], [250, 480]], [[380, 190], [360, 330], [340, 500]]], { count: 200 });
  */
 helper('hair', () => {
   const clamp = (v) => Math.max(0, Math.min(1, v));
@@ -160,5 +168,77 @@ helper('hair', () => {
     });
   };
 
-  return { lock, strand };
+  /** Strands over the ground between guide lines, each from root to tip. Returns how many. */
+  const sheet = (guides, options = {}) => {
+    const {
+      count = 120,
+      width = 5,
+      l = 0.2,
+      tint = [0.006, 0.01],
+      /** Strands to a tuft, and how far tufts differ in lightness. */
+      tuft = 9,
+      vary = 0.04,
+      /** Width of a tuft as a share of the sheet: wide at the root, drawn together at the tip. */
+      gather = 0.06,
+      /** How far a tuft swings to the side on its way down, as a share of the sheet. */
+      wave = 0.04,
+      /** Where strands may start, and where tufts may end, as shares of the length. */
+      from = [0, 0.05],
+      to = [0.8, 1],
+      ragged = 0.25,
+    } = options;
+    if (!(guides?.length > 1)) throw new RangeError('hair(): a sheet needs two guides or more');
+    if (!(count >= 1 && tuft >= 1))
+      throw new RangeError('hair(): count and tuft must be 1 or more');
+    if (!(width > 0)) throw new RangeError('hair(): width must be above 0');
+    const lines = guides.map(checked);
+    /** The point t of the way down and s of the way from the first guide to the last. */
+    const on = (s, t) =>
+      curve(
+        lines.map((g) => curve(g, t).slice(0, 2)),
+        s,
+      );
+    const total = Math.round(count);
+    const tufts = [];
+    const many = Math.ceil(total / tuft);
+    for (let i = 0; i < many; i++)
+      tufts.push({
+        s: (i + rand(0.1, 0.9)) / many,
+        l: rand(-vary, vary),
+        b: rand(-0.004, 0.008),
+        end: rand(to[0], to[1]),
+        swing: rand(-wave, wave),
+        phase: rand(0, 6.28),
+        wide: gather * rand(0.6, 1.5),
+      });
+    // laid in no order, so tufts lie over and under each other
+    for (let i = many - 1; i > 0; i--) {
+      const j = Math.min(i, Math.floor(rand(0, i + 1)));
+      [tufts[i], tufts[j]] = [tufts[j], tufts[i]];
+    }
+    for (let i = 0; i < total; i++) {
+      const f = tufts[Math.floor(i / tuft)];
+      const e = (rand(-1, 1) + rand(-1, 1)) / 2;
+      const start = rand(from[0], from[1]);
+      const end = Math.max(start + 0.05, f.end - rand(0, 1) ** 2 * ragged);
+      const points = [];
+      for (let j = 0; j <= 16; j++) {
+        const t = start + ((end - start) * j) / 16;
+        const s =
+          f.s + e * f.wide * (1.5 - 1.1 * t ** 1.3) + f.swing * Math.sin(f.phase + t * 5) * t;
+        const [x, y] = on(clamp(s), t);
+        points.push([x, y, 0.8 * clamp(0.15 + j / 4) * clamp(0.1 + (16 - j) / 5)]);
+      }
+      stroke({
+        path: points,
+        brush: { type: width > 4 ? 'filbert' : 'round', width, stiffness: 0.45, splay: 0.15 },
+        color: { l: l + f.l + rand(-0.015, 0.015), a: tint[0], b: tint[1] + f.b },
+        load: 0.5,
+        end: 'flick',
+      });
+    }
+    return total;
+  };
+
+  return { lock, strand, sheet };
 });
