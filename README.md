@@ -168,7 +168,7 @@ for (const width of [90, 40, 16]) {
 
 [Portrait](examples/#portrait) uses both.
 
-To paint a particular person, add [`kits/likeness.js`](kits/likeness.js). You mark the corners of the eyes, the brows, the wings of the nose, the mouth, and the outline on several pictures; `measure()` solves how each picture was taken and the one head behind them all, and `check()` says how many millimeters each feature is off, before any paint goes down. The kit opens no images itself.
+To paint a particular person, add [`kits/likeness.js`](kits/likeness.js). You mark the corners of the eyes, the brows, the wings of the nose, the mouth, and the outline on several pictures; `measure()` solves how each picture was taken and the one head behind them all, and `check()` says how many millimeters each feature is off, before any paint goes down. `frame()` gives the lengths and widths of a face in distances between the eyes, so a jaw that crept in while you were tuning the features shows up as a number. The kit opens no images itself.
 
 ```js
 const { measure, check } = helper('likeness')();
