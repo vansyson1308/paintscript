@@ -75,7 +75,8 @@ describe('likeness kit', () => {
     expect(plain.wide.mouth).toBeCloseTo(88 / 60, 6);
     expect(plain.wide.jaw).toBeCloseTo(1, 6);
     for (const part of ['down', 'wide'])
-      for (const [k, v] of Object.entries(plain[part])) expect(leaning[part][k]).toBeCloseTo(v, 6);
+      for (const [k, v] of Object.entries<number>(plain[part]))
+        expect(leaning[part][k]).toBeCloseTo(v, 6);
   });
 
   it('sees a jaw that was narrowed by eye while the features stayed', async () => {
