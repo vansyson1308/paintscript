@@ -17,6 +17,9 @@
  *   const h = helper('head')({ x: 700, y: 830, scale: 46, turn: -0.3, ...head });
  *   log(check(head, views)); // how far off, feature by feature, before any paint
  *
+ * `frame` puts a face's lengths and widths in distances between the eyes, for a picture or a
+ * head: look at it again after every change made by eye.
+ *
  * How it works: the pose of the head in every picture and one shape for all of them are
  * solved together, by turns, starting from an average head and leaving it only as far as the
  * pictures insist. The shape comes back as options of the head kit.
@@ -454,5 +457,59 @@ helper('likeness', () => {
     return { marks: mean('marks'), edge: mean('edge'), views: per, features };
   };
 
-  return { measure, check, see };
+  /**
+   * The frame of a face: how long its parts sit below the eyes and how wide it is on the way
+   * down, all in distances between the eyes. Pass a picture, { marks, edge }, or a head from
+   * the head kit, and compare the two: features can each be right and the face still be
+   * someone else's. A width the outline does not reach on both sides is null.
+   */
+  const frame = (face) => {
+    const drawn = typeof face.outline === 'function';
+    const marks = drawn
+      ? Object.fromEntries(Object.entries(face.marks()).map(([n, p]) => [n, face.place(p)]))
+      : face.marks;
+    const edge = drawn ? (face.outline(['face'])[0] ?? []) : (face.edge ?? []);
+    const middle = (a, b) => {
+      const [p, q] = [marks[a], marks[b]];
+      if (!p || !q) throw new TypeError(`likeness.frame(): marks need ${a} and ${b}`);
+      return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    };
+    const l = middle('eyeIn.l', 'eyeOut.l');
+    const r = middle('eyeIn.r', 'eyeOut.r');
+    const apart = Math.hypot(r[0] - l[0], r[1] - l[1]);
+    const [ux, uy] = [(r[0] - l[0]) / apart, (r[1] - l[1]) / apart];
+    // across the face and down it, whichever way the head leans
+    const own = ([x, y]) => {
+      const [dx, dy] = [x - (l[0] + r[0]) / 2, y - (l[1] + r[1]) / 2];
+      return [(dx * ux + dy * uy) / apart, (dy * ux - dx * uy) / apart];
+    };
+    const outline = edge.map(own);
+    /** Where the outline passes one level on one side, between the points above and below. */
+    const reach = (side, level) => {
+      let above = null;
+      let below = null;
+      for (const p of outline) {
+        if (p[0] * side <= 0) continue;
+        if (p[1] <= level && (!above || p[1] > above[1])) above = p;
+        if (p[1] >= level && (!below || p[1] < below[1])) below = p;
+      }
+      if (!above || !below) return null;
+      const t = below[1] - above[1] < 1e-9 ? 0 : (level - above[1]) / (below[1] - above[1]);
+      return Math.abs(above[0] + (below[0] - above[0]) * t);
+    };
+    const across = (level) => {
+      if (level === null) return null;
+      const [a, b] = [reach(-1, level), reach(1, level)];
+      return a === null || b === null ? null : a + b;
+    };
+    const down = (name) => (marks[name] ? own(marks[name])[1] : null);
+    const [nose, mouth, chin] = [down('noseBase'), down('lipPart'), down('chin')];
+    const jaw = mouth === null || chin === null ? null : (mouth + chin) / 2;
+    return {
+      down: { nose, mouth, chin },
+      wide: { nose: across(nose), mouth: across(mouth), jaw: across(jaw) },
+    };
+  };
+
+  return { measure, check, frame, see };
 });
