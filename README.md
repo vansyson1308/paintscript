@@ -181,6 +181,15 @@ const h = helper('head')({ x: 700, y: 830, scale: 45, turn: -0.3, ...head });
 log(check(head, views).features.slice(0, 5));  // the worst first
 ```
 
+[`kits/features.js`](kits/features.js) saves `features`, for the eyes, brows, nose, and mouth one at a time. Each part is written in centimeters from the point between the pupils, so a part traced on a picture turned and scaled that way lands on the painted head whatever its pose, and can be redrawn and judged alone. It says how much of each piece lies at a point; the colors stay yours.
+
+```js
+const f = helper('features')(h);                       // h from helper('head')
+const eye = f.eye({ iris: 0.55 });
+const { ball, iris, lash, fold } = eye(f.on(700, 900));  // 0 to 1 each
+for (const path of f.brow().hairs(200)) stroke({ path, brush: 'rigger', color: '#2a1d18' });
+```
+
 [`kits/hair.js`](kits/hair.js) saves `hair`, which paints hair by the lock: strands side by side that end in points, catch the light in places, and let single hairs run on. Its `sheet` fills a whole fall of hair between guide lines, in tufts that part toward the tips. [`kits/compare.js`](kits/compare.js) saves `compare`: name the parts of the picture, and it says how far each is from the color you want there and which way to move it, the worst first.
 
 ```js
@@ -295,7 +304,7 @@ Runs on Node ≥22 and Bun. The sandbox is QuickJS compiled to WebAssembly, so t
 | `src/color/` | sRGB ↔ 8-band spectra, OKLab, the `Color` values scripts receive |
 | `src/paint/` | How each kind of paint absorbs and scatters light (the Kubelka–Munk model), mixing, layering |
 | `src/brush/` | Brush and stroke types, path resampling, the bristle kernel, the wash kernel |
-| `kits/` | Passages that save helpers to paint with: `scene.js`, `head.js`, `likeness.js`, `toward.js`, `hair.js`, `compare.js` |
+| `kits/` | Passages that save helpers to paint with: `scene.js`, `head.js`, `likeness.js`, `features.js`, `toward.js`, `hair.js`, `compare.js` |
 | `src/canvas/` | Weave, dry base, wet film |
 | `src/render/` | Lit render and the view modes |
 | `src/script/` | The QuickJS sandbox, the guest prelude, the host vocabulary and its declarations |
