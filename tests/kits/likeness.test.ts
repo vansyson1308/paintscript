@@ -61,6 +61,38 @@ describe('likeness kit', () => {
     expect(found).toBeLessThan(average * 0.6);
   });
 
+  it('gives the frame of a face the same numbers however the picture was taken', async () => {
+    const [plain, leaning] = await read(
+      `const L = helper('likeness')();
+       const marks = { 'eyeOut.l': [30, 100], 'eyeIn.l': [50, 100], 'eyeIn.r': [90, 100], 'eyeOut.r': [110, 100],
+         noseBase: [70, 145], lipPart: [70, 170], chin: [70, 210] };
+       const edge = [[20, 100], [22, 140], [26, 170], [40, 190], [70, 210], [100, 190], [114, 170], [118, 140], [120, 100]];
+       const lean = ([x, y]) => [400 + 2.5 * (x * Math.cos(0.2) - y * Math.sin(0.2)), 90 + 2.5 * (x * Math.sin(0.2) + y * Math.cos(0.2))];
+       const all = Object.fromEntries(Object.entries(marks).map(([n, p]) => [n, lean(p)]));
+       log([L.frame({ marks, edge }), L.frame({ marks: all, edge: edge.map(lean) })])`,
+    );
+    expect(plain.down.mouth).toBeCloseTo(70 / 60, 6);
+    expect(plain.wide.mouth).toBeCloseTo(88 / 60, 6);
+    expect(plain.wide.jaw).toBeCloseTo(1, 6);
+    for (const part of ['down', 'wide'])
+      for (const [k, v] of Object.entries(plain[part])) expect(leaning[part][k]).toBeCloseTo(v, 6);
+  });
+
+  it('sees a jaw that was narrowed by eye while the features stayed', async () => {
+    const [measured, tuned, open] = await read(
+      `const L = helper('likeness')();
+       const at = { x: 60, y: 70, scale: 5 };
+       const h = helper('head')(at);
+       const side = [[-10.8, 2.2], [-9.2, 3.6], [-8, 4.3], [-6.6, 5.1], [-5, 5.9], [-1.8, 6.5], [3, 6.6], [8, 6.4], [12, 0.6]];
+       const thin = helper('head')({ ...at, face: { side } });
+       const marks = Object.fromEntries(Object.entries(h.marks()).map(([n, p]) => [n, h.place(p)]));
+       log([L.frame(h), L.frame(thin), L.frame({ marks })])`,
+    );
+    expect(tuned.down.mouth).toBeCloseTo(measured.down.mouth, 1);
+    expect(tuned.wide.jaw).toBeLessThan(measured.wide.jaw - 0.05);
+    expect(open.wide).toEqual({ nose: null, mouth: null, jaw: null });
+  });
+
   it('names the feature that is off, and which way', async () => {
     const off = await read(
       `${SITTER} const all = L.check({ ...sitter, lips: { ...sitter.lips, y: -6.3 } }, views).features;
