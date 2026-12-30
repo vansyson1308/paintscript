@@ -193,7 +193,7 @@ const form = agree(mine, [photo, other]);                       // each with at(
 const tone = form(700, 900);                                    // { l, a, b, sure }, off the middle tone
 ```
 
-[`kits/features.js`](kits/features.js) saves `features`, for the eyes, brows, nose, and mouth one at a time. Each part is written in centimeters from the point between the pupils, so a part traced on a picture turned and scaled that way lands on the painted head whatever its pose, and can be redrawn and judged alone. It says how much of each piece lies at a point; the colors stay yours.
+[`kits/features.js`](kits/features.js) saves `features`, for the eyes, brows, nose, and mouth one at a time. Each part is written in centimeters from the point between the pupils, so a part traced on a picture turned and scaled that way lands on the painted head whatever its pose, and can be redrawn and judged alone. It says how much of each piece lies at a point; the colors stay yours. An eye also gives the `window` and the `spark` its wet ball mirrors, on the same side in both eyes, since one lamp lights them.
 
 ```js
 const f = helper('features')(h);                       // h from helper('head')
