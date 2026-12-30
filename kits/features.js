@@ -113,6 +113,9 @@ helper('features', (h, options = {}) => {
       /** Radius of the iris, and where the gaze puts it. */
       iris: r = 0.56,
       gaze = [0, 0.02],
+      /** Middle of the reflected window and its half width and height, in iris radii. One lamp
+       * lights both eyes, so it is never mirrored. */
+      window: [wx, wy, ww, wh] = [-0.1, 0.42, 0.42, 0.24],
       /** Lash line at its fullest, and the gap from it up to the fold. */
       lash: thick = 0.09,
       fold: gap = 0.22,
@@ -131,6 +134,7 @@ helper('features', (h, options = {}) => {
       const cx = Math.sign(x) * (apart / 2) + gaze[0];
       const away = Math.sqrt((x - cx) ** 2 + (y - gaze[1]) ** 2);
       const disc = step(r + soft * 0.8, r - soft * 0.8, away);
+      const [dx, dy] = [(x - cx) / r - wx, (y - gaze[1]) / r - wy];
       const full = thick * (0.35 + 0.65 * step(0.15, 0.8, u));
       const crease = y - top - gap * (0.35 + 0.65 * step(0, 0.42, u));
       return {
@@ -141,6 +145,14 @@ helper('features', (h, options = {}) => {
         /** The dark rim of the iris, and the light that gathers low in it. */
         rim: open * disc * step(r * 0.68, r * 0.98, away),
         glow: open * disc * step(0.2, 0.75, unit((gaze[1] - y) / r)),
+        /** What the wet ball mirrors: a dim window high in the iris, and the lamp itself, small
+         * and bright on its lower edge. */
+        window:
+          open *
+          disc *
+          step(ww * 1.25, ww * 0.75, Math.abs(dx)) *
+          step(wh * 1.4, wh * 0.6, Math.abs(dy)),
+        spark: open * disc * step(0.24, 0.14, Math.sqrt(dx ** 2 + (dy + wh) ** 2)),
         /** Shade the upper lid drops on the ball, and the pink corner by the nose. */
         shade: open * step(0.3, 0.02, top - y),
         corner: open * step(0.16, 0.04, u),

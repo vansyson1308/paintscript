@@ -75,6 +75,19 @@ describe('features kit', () => {
     expect(away).toEqual([0, 0]);
   });
 
+  it('mirrors one lamp on the same side of both eyes, inside the iris', async () => {
+    const [left, right, over, outside] = await read(
+      `const eye = f.eye({ window: [-0.4, 0.3, 0.3, 0.2] }), r = 0.56;
+       const at = (cx, dx, dy) => eye({ x: cx + dx * r, y: 0.02 + dy * r });
+       log([[-3, 3].map((c) => at(c, -0.4, 0.3).window), [-3, 3].map((c) => at(c, 0.4, 0.3).window),
+         at(3, -0.4, 0.1).spark, [at(3, -1.2, 0.3), eye({ x: 2.8, y: 0.7 })].map((v) => v.window + v.spark)])`,
+    );
+    for (const v of left) expect(v).toBeGreaterThan(0.95);
+    expect(right).toEqual([0, 0]);
+    expect(over).toBeGreaterThan(0.95);
+    for (const v of outside) expect(v).toBeLessThan(0.01);
+  });
+
   it('lays brow hairs inside the brow, rising by the nose and flat at the tail', async () => {
     const [count, inside, inner, tail] = await read(
       `const brow = f.brow(), paths = brow.hairs(80);
