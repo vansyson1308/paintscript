@@ -97,4 +97,69 @@ describe('trace kit', () => {
     expect(said[1]).toContain('at least 3 points');
     expect(said[2]).toContain('at least 2 marks');
   });
+
+  /** The same relief seen under three lamps, each picture moved, turned, and sized its own way. */
+  const LAMPS = `${PAIR}
+    const relief = (x, y) => 0.12 * Math.exp(-(((x - 60) / 12) ** 2) - (((y - 80) / 16) ** 2));
+    const marks = { l: [40, 50], r: [80, 50], mouth: [60, 95], chin: [60, 130], ear: [22, 80], far: [98, 80] };
+    const mine = { marks };
+    const shot = (turn, scale, light) => {
+      const c = Math.cos(turn) * scale, s = Math.sin(turn) * scale, n = c * c + s * s;
+      const put = ([x, y]) => [300 + x * c - y * s, 200 + x * s + y * c];
+      return {
+        marks: Object.fromEntries(Object.entries(marks).map(([k, p]) => [k, put(p)])),
+        at: (X, Y) => {
+          const [u, v] = [(X - 300) / n, (Y - 200) / n];
+          return light(u * c + v * s, v * c - u * s);
+        },
+      };
+    };
+    const { agree } = helper('trace')();
+    const plain = shot(0.2, 2, (x, y) => [0.7 + relief(x, y), 0.04, 0.05]);
+    const dim = shot(-0.3, 0.5, (x, y) => [0.4 + 0.5 * relief(x, y), 0.08, 0.02]);
+  `;
+
+  it('finds the relief that pictures under different lamps share', async () => {
+    const [top, edge, faint] = await read(`${LAMPS}
+      const form = agree(mine, [plain, dim]);
+      log([form(60, 80), form(24, 60), form(60, 80).a]);`);
+    // the contrast is the mean of the two, 0.75 of the relief
+    expect(top.l - edge.l).toBeGreaterThan(0.08);
+    expect(top.l - edge.l).toBeLessThan(0.1);
+    expect(top.sure).toBeGreaterThan(0.95);
+    expect(faint).toBeCloseTo(0, 6);
+  });
+
+  it('gives little weight to one picture with a shadow of its own', async () => {
+    const [clean, shaded, alone] = await read(`${LAMPS}
+      const cast = shot(0, 1, (x, y) => [0.7 + relief(x, y) - (x > 70 && y > 95 ? 0.25 : 0), 0.04, 0.05]);
+      const at = (list) => agree(mine, list)(84, 118);
+      log([at([plain, dim, plain]).l, at([plain, dim, cast]), at([cast, cast]).l]);`);
+    expect(Math.abs(shaded.l - clean)).toBeLessThan(Math.abs(alone - clean) / 3);
+    expect(shaded.sure).toBeLessThan(0.85);
+  });
+
+  it('says nothing where no picture shows the thing', async () => {
+    const [gone, there, half] = await read(`${LAMPS}
+      const cut = (keep) => shot(0, 1, (x, y) => (keep(x, y) ? [0.7 + relief(x, y), 0.04, 0.05] : null));
+      const a = cut((x, y) => y > 70), b = cut((x, y) => y > 70 && x > 40);
+      const form = agree(mine, [a, b]);
+      log([form(60, 54), form(60, 90) !== null, form(26, 100).sure]);`);
+    expect(gone).toBeNull();
+    expect(there).toBe(true);
+    expect(half).toBeCloseTo(0.5, 2);
+  });
+
+  it('refuses one picture, a picture that cannot be read, and pictures that do not meet', async () => {
+    const said = await read(`${LAMPS}
+      const why = (f) => { try { f(); return ''; } catch (e) { return e.message; } };
+      log([
+        why(() => agree(mine, [plain])),
+        why(() => agree(mine, [plain, { marks }])),
+        why(() => agree(mine, [plain, { marks, at: () => null }])),
+      ]);`);
+    expect(said[0]).toContain('two pictures or more');
+    expect(said[1]).toContain('at(x, y)');
+    expect(said[2]).toContain('hardly overlap');
+  });
 });
