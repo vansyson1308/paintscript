@@ -20,6 +20,13 @@
  *
  *   const { sheet } = helper('hair')();
  *   sheet([[[300, 200], [240, 320], [250, 480]], [[380, 190], [360, 330], [340, 500]]], { count: 200 });
+ *
+ * Even a parted sheet reads as one smooth cap when nothing in it differs. `clumps` lays whole
+ * locks between the same guides, each with its own width, length, wave, and light, the ones
+ * nearest the first guide at the bottom. Over a dark sheet, wide ones first and then a few narrow.
+ *
+ *   clumps(guides, { count: 20, half: [8, 22] });
+ *   clumps(guides, { count: 6, half: [2, 6], to: [0.5, 0.95], wave: 14, shine: 0 });
  */
 helper('hair', () => {
   const clamp = (v) => Math.max(0, Math.min(1, v));
@@ -240,5 +247,82 @@ helper('hair', () => {
     return total;
   };
 
-  return { lock, strand, sheet };
+  /** Locks side by side between guide lines, no two alike. Returns how many strokes they took. */
+  const clumps = (guides, options = {}) => {
+    const {
+      count = 16,
+      /** Half width of a lock at its widest, from and to, in px. */
+      half = [8, 20],
+      /** Which share of the ground to fill, from the first guide to the last. */
+      across: ground = [0, 1],
+      /** Where locks start and end, as shares of the length. */
+      from = [0, 0.05],
+      to = [0.7, 1],
+      /** How far a lock swings to the side on its way down, in px. */
+      wave = 6,
+      /** How far a lock drifts over its neighbours, as a share of the sheet. */
+      drift = 0.08,
+      l = 0.2,
+      vary = 0.035,
+      tint = [0.006, 0.01],
+      shine = 0.4,
+      size = 6,
+      ...more
+    } = options;
+    if (!(guides?.length > 1)) throw new RangeError('hair(): clumps need two guides or more');
+    if (!(count >= 1)) throw new RangeError('hair(): count must be 1 or more');
+    if (!(half[0] > 0 && half[1] >= half[0]))
+      throw new RangeError('hair(): half must be [from, to], both above 0');
+    const lines = guides.map(checked);
+    const on = (s, t) =>
+      curve(
+        lines.map((g) => curve(g, t).slice(0, 2)),
+        clamp(s),
+      );
+    const total = Math.round(count);
+    let laid = 0;
+    for (let i = 0; i < total; i++) {
+      const s = ground[0] + ((ground[1] - ground[0]) * (i + rand(0.1, 0.9))) / total;
+      const start = rand(from[0], from[1]);
+      const end = Math.max(start + 0.1, rand(to[0], to[1]));
+      const wide = rand(half[0], half[1]);
+      const [lean, swing, phase, turns] = [
+        rand(-drift, drift),
+        wave * rand(0.3, 1),
+        rand(0, 6.28),
+        rand(3, 6),
+      ];
+      const path = [];
+      for (let j = 0; j <= 9; j++) {
+        const t = start + ((end - start) * j) / 9;
+        const [x, y] = on(s + lean * t * t, t);
+        const [a, b] = [on(s + lean * t * t, t - 0.02), on(s + lean * t * t, t + 0.02)];
+        const long = Math.sqrt((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) || 1;
+        // still at the root, loose at the tip
+        const off = swing * t * t * Math.sin(phase + turns * t);
+        // narrow where it leaves the skin, fullest a third of the way, drawn to a point
+        const full = Math.min(1, 0.45 + 2 * (j / 9)) * (1 - (j / 9) ** 2.2);
+        path.push([
+          x - ((b[1] - a[1]) / long) * off,
+          y + ((b[0] - a[0]) / long) * off,
+          Math.max(0.5, wide * full),
+        ]);
+      }
+      const own = l + rand(-vary, vary);
+      const lit = shine * rand(0.2, 1.4);
+      const middle = rand(0.3, 0.5);
+      laid += lock(path, {
+        tone: [own - 0.02, own + 0.03, own - 0.01],
+        tint,
+        size: Math.min(size, wide),
+        ragged: 0.3,
+        band: [middle - 0.12, middle + 0.14],
+        ...more,
+        shine: lit < 0.12 ? 0 : lit,
+      });
+    }
+    return laid;
+  };
+
+  return { lock, strand, sheet, clumps };
 });

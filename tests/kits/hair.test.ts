@@ -12,7 +12,7 @@ async function start() {
   return p;
 }
 const paint = (p: Painting, code: string) => {
-  const r = p.run(`const { lock, strand, sheet } = helper('hair')(); ${code}`, {
+  const r = p.run(`const { lock, strand, sheet, clumps } = helper('hair')(); ${code}`, {
     defaultView: false,
   });
   expect(r).toMatchObject({ status: 'completed' });
@@ -102,6 +102,48 @@ describe('hair kit', () => {
       `sheet(${GUIDES}, { width: 0 })`,
     ])
       expect(p.run(`const { sheet } = helper('hair')(); ${code}`)).toMatchObject({
+        status: 'script_error',
+      });
+  });
+
+  it('lays clumps between the guides, each to its own length', async () => {
+    const [laid, inside, outside, ends] = paint(
+      await start(),
+      `const n = clumps(${GUIDES}, { count: 7, half: [4, 7], to: [0.5, 1], wave: 3, shine: 0 });
+       const dark = (x, y) => at(x, y).oklab.l < 0.5;
+       let inside = 0, outside = 0;
+       for (let x = 0; x < 160; x++) if (dark(x, 70)) { if (x > 24 && x < 104) inside++; else outside++; }
+       // the lowest painted row in each of four strips
+       const ends = [0, 1, 2, 3].map((k) => {
+         let low = 0;
+         for (let y = 60; y < 210; y++) for (let x = 38 + k * 12; x < 50 + k * 12; x++) if (dark(x, y)) low = y;
+         return low;
+       });
+       log([n, inside, outside, ends])`,
+    );
+    expect(laid).toBeGreaterThan(30);
+    expect(inside).toBeGreaterThan(30);
+    expect(outside).toBe(0);
+    expect(Math.max(...ends) - Math.min(...ends)).toBeGreaterThan(8);
+  });
+
+  it('lays the same clumps from the same seed', async () => {
+    const run = async () =>
+      paint(
+        await start(),
+        `clumps(${GUIDES}, { count: 5, half: [3, 8] }); log([at(50, 70).hex, at(64, 120).hex, at(80, 150).hex])`,
+      );
+    expect(await run()).toEqual(await run());
+  });
+
+  it('refuses clumps with one guide, none to lay or no width', async () => {
+    const p = await start();
+    for (const code of [
+      `clumps([[[1, 1], [2, 9]]])`,
+      `clumps(${GUIDES}, { count: 0 })`,
+      `clumps(${GUIDES}, { half: [0, 4] })`,
+    ])
+      expect(p.run(`const { clumps } = helper('hair')(); ${code}`)).toMatchObject({
         status: 'script_error',
       });
   });
