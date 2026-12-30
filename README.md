@@ -202,6 +202,13 @@ const { ball, iris, lash, fold } = eye(f.on(700, 900));  // 0 to 1 each
 for (const path of f.brow().hairs(200)) stroke({ path, brush: 'rigger', color: '#2a1d18' });
 ```
 
+[`kits/expression.js`](kits/expression.js) saves `expression`, which puts a look on that head: a smile that carries from the corners of the mouth to the cheeks and lower lids, lids that close on the eye, a lean of the head that the neck follows down to the collar, and pulls of your own. What it returns answers like the head it was given, so `features` and the strokes that follow need no change.
+
+```js
+const rest = helper('head')({ x: 690, y: 840, scale: 45 });
+const h = helper('expression')(rest, { smile: 0.6, lids: 0.3, tilt: 0.1 });  // now use h as the head
+```
+
 [`kits/hair.js`](kits/hair.js) saves `hair`, which paints hair by the lock: strands side by side that end in points, catch the light in places, and let single hairs run on. Its `sheet` fills a whole fall of hair between guide lines, in tufts that part toward the tips, and `clumps` lays whole locks over the same ground, each with its own width, length, and wave. [`kits/compare.js`](kits/compare.js) saves `compare`: name the parts of the picture, and it says how far each is from the color you want there and which way to move it, the worst first.
 
 ```js
@@ -316,7 +323,7 @@ Runs on Node ≥22 and Bun. The sandbox is QuickJS compiled to WebAssembly, so t
 | `src/color/` | sRGB ↔ 8-band spectra, OKLab, the `Color` values scripts receive |
 | `src/paint/` | How each kind of paint absorbs and scatters light (the Kubelka–Munk model), mixing, layering |
 | `src/brush/` | Brush and stroke types, path resampling, the bristle kernel, the wash kernel |
-| `kits/` | Passages that save helpers to paint with: `scene.js`, `head.js`, `likeness.js`, `trace.js`, `features.js`, `toward.js`, `hair.js`, `compare.js` |
+| `kits/` | Passages that save helpers to paint with: `scene.js`, `head.js`, `likeness.js`, `trace.js`, `features.js`, `expression.js`, `toward.js`, `hair.js`, `compare.js` |
 | `src/canvas/` | Weave, dry base, wet film |
 | `src/render/` | Lit render and the view modes |
 | `src/script/` | The QuickJS sandbox, the guest prelude, the host vocabulary and its declarations |
