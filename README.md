@@ -181,14 +181,16 @@ const h = helper('head')({ x: 700, y: 830, scale: 45, turn: -0.3, ...head });
 log(check(head, views).features.slice(0, 5));  // the worst first
 ```
 
-A hairline, an ear, or a jaw at one particular turn is still drawn by hand, and can slide while every feature sits right. [`kits/trace.js`](kits/trace.js) saves `trace`: lay a picture taken from the same side over the drawing, read how far each line is off, and bend the drawing there in one smooth sheet.
+A hairline, an ear, or a jaw at one particular turn is still drawn by hand, and can slide while every feature sits right. [`kits/trace.js`](kits/trace.js) saves `trace`: lay a picture taken from the same side over the drawing, read how far each line is off, and bend the drawing there in one smooth sheet. Lights and darks have the same trouble: one picture gives you those of its lamp. `agree` lays several pictures on the drawing, takes each one's own light and contrast out, and gives what most of them share.
 
 ```js
-const { gaps, bend } = helper('trace')();
+const { gaps, bend, agree } = helper('trace')();
 const mine = { marks: { eyeL: [495, 640], eyeR: [848, 675], mouth: [675, 1080] }, lines: { jaw: [/* … */], hairline: [/* … */] } };
 const [worst] = gaps(mine, [photo], { unit: h.pxPerCm });        // photo: the same names, in its own px
 log(worst.line, worst.off, worst.move);                         // jaw 1.1 [0.8, -0.4]
 const fixed = bend(worst.moves, { stay: Object.values(mine.marks) }).view(h);
+const form = agree(mine, [photo, other]);                       // each with at(x, y) => [l, a, b]
+const tone = form(700, 900);                                    // { l, a, b, sure }, off the middle tone
 ```
 
 [`kits/features.js`](kits/features.js) saves `features`, for the eyes, brows, nose, and mouth one at a time. Each part is written in centimeters from the point between the pupils, so a part traced on a picture turned and scaled that way lands on the painted head whatever its pose, and can be redrawn and judged alone. It says how much of each piece lies at a point; the colors stay yours.
