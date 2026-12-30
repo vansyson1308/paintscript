@@ -200,7 +200,7 @@ const { ball, iris, lash, fold } = eye(f.on(700, 900));  // 0 to 1 each
 for (const path of f.brow().hairs(200)) stroke({ path, brush: 'rigger', color: '#2a1d18' });
 ```
 
-[`kits/hair.js`](kits/hair.js) saves `hair`, which paints hair by the lock: strands side by side that end in points, catch the light in places, and let single hairs run on. Its `sheet` fills a whole fall of hair between guide lines, in tufts that part toward the tips. [`kits/compare.js`](kits/compare.js) saves `compare`: name the parts of the picture, and it says how far each is from the color you want there and which way to move it, the worst first.
+[`kits/hair.js`](kits/hair.js) saves `hair`, which paints hair by the lock: strands side by side that end in points, catch the light in places, and let single hairs run on. Its `sheet` fills a whole fall of hair between guide lines, in tufts that part toward the tips, and `clumps` lays whole locks over the same ground, each with its own width, length, and wave. [`kits/compare.js`](kits/compare.js) saves `compare`: name the parts of the picture, and it says how far each is from the color you want there and which way to move it, the worst first.
 
 ```js
 const { lock, strand } = helper('hair')();
