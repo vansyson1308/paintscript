@@ -44,6 +44,15 @@ describe('head kit', () => {
     expect(right).toBeGreaterThan(front + 10);
   });
 
+  it('leans the ears so the lobe comes in to the jaw and the top stays out', async () => {
+    const wide = `const edge = (y) => { let x = 239; while (x > 120 && h.at(x, y)?.part !== 'ear') x--; return x; };
+      log([edge(h.point(0, 1)[1]), edge(h.point(0, -3.4)[1])]);`;
+    const straight = await read(wide, 'hair: null');
+    const leaning = await read(wide, 'hair: null, face: { earLean: 0.2 }');
+    expect(Math.abs(leaning[0] - straight[0])).toBeLessThan(4);
+    expect(leaning[1]).toBeLessThan(straight[1] - 5);
+  });
+
   it('names the features where they are drawn', async () => {
     const [eye, brow, lip, cheek] = await read(
       `log([[3.2, -0.1], [3, 1.85], [0, -7.5], [4.5, -4.5]].map(([x, y]) => h.features(h.at(...h.point(x, y)))))`,

@@ -192,6 +192,8 @@ helper('head', (options) => {
     /** Size of the ears, against an average 6 cm, and where they hang: height and depth. */
     ear: 1,
     earAt: [-1.4, 0.2],
+    /** How far the ear leans: 0 stands upright, 0.25 brings the lobe in to the jaw. */
+    earLean: 0,
     ...options.face,
   };
   /** Eyes: center, half width, height of each lid over the axis, tilt, and where they look. */
@@ -341,7 +343,7 @@ helper('head', (options) => {
   /** An ear as a dish hinged in front: rim, inner ridge, hollow, tragus. */
   const out = 0.72;
   const earPoint = (side, u, v, d) => [
-    side * (6.95 + face.ear * (u * Math.sin(out) + d * Math.cos(out))),
+    side * (6.95 + face.ear * (u * Math.sin(out) + d * Math.cos(out) - face.earLean * (3 - v))),
     face.earAt[0] + face.ear * (v + 0.12 * u),
     face.earAt[1] - face.ear * (u * Math.cos(out) - d * Math.sin(out)),
   ];
