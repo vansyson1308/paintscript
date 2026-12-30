@@ -23,6 +23,13 @@
  *
  *   const fix = bend(moves, { stay: Object.values(mine.marks) });
  *   const h = fix.view(helper('head')(sitter)); // the same head, drawn where the pictures have it
+ *
+ * Lines in place are half of it: a face is as much its lights and darks, and one picture gives
+ * you those of its lamp. `agree` lays several pictures on the drawing, takes each one's own light
+ * and contrast out, and gives what is left in most of them, as an offset from the middle tone.
+ *
+ *   const form = agree(mine, [{ marks: photo.marks, at: (x, y) => [l, a, b] }, …]);
+ *   const { l, a, b, sure } = form(700, 900) ?? {}; // sure: share of the pictures behind it
  */
 helper('trace', () => {
   const finite = (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]);
@@ -52,7 +59,11 @@ helper('trace', () => {
       const p = put(picture.marks[n]);
       return Math.hypot(p[0] - drawing.marks[n][0], p[1] - drawing.marks[n][1]);
     });
-    return { put, scale: Math.hypot(c, s), turn: Math.atan2(s, c), fit: Math.max(...off) };
+    const back = ([x, y]) => {
+      const [u, v] = [(x - bx) / (c * c + s * s), (y - by) / (c * c + s * s)];
+      return [ax + u * c + v * s, ay - u * s + v * c];
+    };
+    return { put, back, scale: Math.hypot(c, s), turn: Math.atan2(s, c), fit: Math.max(...off) };
   };
 
   /** The nearest point of an open line, and whether it is one of the line's own ends. */
@@ -257,5 +268,112 @@ helper('trace', () => {
     return { put, back, view };
   };
 
-  return { over, gaps, bend };
+  /**
+   * The lights and darks several pictures share. Each picture is `{ marks, at, weight }`, where
+   * `at(x, y)` gives its OKLab `[l, a, b]` in its own pixels, or null where it shows something
+   * else: hair, a hand, the wall. It is laid on the drawing by all the marks, bent to meet them,
+   * and brought to the same middle tone and contrast. Where one picture strays from the rest, as
+   * under a lamp of its own, it counts less. The answer is a function of a point of the drawing:
+   * `{ l, a, b, sure }`, an offset from the middle tone, or null where no picture speaks.
+   */
+  const agree = (drawing, pictures, options = {}) => {
+    const places = Object.values(drawing.marks).filter(finite);
+    const side = (q, f) => f(...places.map((p) => p[q]));
+    const {
+      region = {
+        x: side(0, Math.min),
+        y: side(1, Math.min),
+        w: side(0, Math.max) - side(0, Math.min),
+        h: side(1, Math.max) - side(1, Math.min),
+      },
+      /** Places looked up along the longer side. */
+      cells = 80,
+      /** How far a picture may stray, in shares of the usual contrast, before it counts half. */
+      stray = 0.8,
+    } = options;
+    if (!Array.isArray(pictures) || pictures.length < 2)
+      throw new TypeError('trace.agree(): pass two pictures or more, each { marks, at }');
+    if (!pictures.every((p) => typeof p.at === 'function'))
+      throw new TypeError('trace.agree(): a picture needs at(x, y), its color as [l, a, b]');
+    if (!(region.w > 0 && region.h > 0 && cells >= 2 && stray > 0))
+      throw new RangeError('trace.agree(): region, cells, and stray must be above 0');
+    const step = Math.max(region.w, region.h) / cells;
+    const [nx, ny] = [region.w, region.h].map((v) => Math.max(1, Math.ceil(v / step)));
+    const spots = [];
+    for (let j = 0; j <= ny; j++)
+      for (let i = 0; i <= nx; i++) spots.push([region.x + i * step, region.y + j * step]);
+
+    const seen = pictures.map((picture) => {
+      const laid = over(picture, drawing);
+      const shared = Object.keys(picture.marks).filter(
+        (n) => finite(picture.marks[n]) && finite(drawing.marks[n]),
+      );
+      const moves = shared.map((n) => [laid.put(picture.marks[n]), drawing.marks[n]]);
+      const fix = moves.length > 3 ? bend(moves, { soft: 0.1 }) : null;
+      return spots.map(([x, y]) => picture.at(...laid.back(fix ? fix.back(x, y) : [x, y])));
+    });
+    // the middle and the contrast are taken where every picture speaks, or they would not compare
+    const common = spots.map((_, i) => i).filter((i) => seen.every((c) => c[i]));
+    if (common.length < 9)
+      throw new RangeError(
+        'trace.agree(): the pictures hardly overlap; check their marks and at()',
+      );
+    const mean = (f) => common.reduce((sum, i) => sum + f(i), 0) / common.length;
+    const own = seen.map((c) => {
+      const middle = [0, 1, 2].map((q) => mean((i) => c[i][q]));
+      return { middle, spread: Math.sqrt(mean((i) => (c[i][0] - middle[0]) ** 2)) };
+    });
+    const usual = own.reduce((sum, o) => sum + o.spread, 0) / own.length;
+    if (!(usual > 1e-6)) throw new RangeError('trace.agree(): the pictures are flat');
+    const plain = seen.map((c, k) =>
+      c.map((v) => {
+        if (!v) return null;
+        const { middle, spread } = own[k];
+        const gain = usual / Math.max(spread, usual * 0.25);
+        return [(v[0] - middle[0]) * gain, v[1] - middle[1], v[2] - middle[2]];
+      }),
+    );
+    const whole = pictures.reduce((sum, p) => sum + (p.weight ?? 1), 0);
+    const shared = spots.map((_, i) => {
+      const said = plain
+        .map((c, k) => ({ v: c[i], w: pictures[k].weight ?? 1 }))
+        .filter((e) => e.v && e.w > 0);
+      if (!said.length) return null;
+      // start from the middle one, so that one stray picture cannot pull the rest after it
+      const sorted = said.map((e) => e.v[0]).sort((a, b) => a - b);
+      let l = (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2;
+      let out = null;
+      for (let turn = 0; turn < 4; turn++) {
+        const w = said.map((e) => e.w / (1 + ((e.v[0] - l) / (usual * stray)) ** 2));
+        const sum = w.reduce((a, b) => a + b, 0);
+        out = [0, 1, 2].map((q) => said.reduce((t, e, k) => t + e.v[q] * w[k], 0) / sum);
+        out.push(sum / whole);
+        l = out[0];
+      }
+      return out;
+    });
+    return (x, y) => {
+      const [u, v] = [(x - region.x) / step, (y - region.y) / step];
+      if (!(u >= 0 && v >= 0 && u <= nx && v <= ny)) return null;
+      const [i, j] = [Math.min(nx - 1, Math.floor(u)), Math.min(ny - 1, Math.floor(v))];
+      const [s, t] = [u - i, v - j];
+      let total = 0;
+      const out = [0, 0, 0, 0];
+      for (const [di, dj, w] of [
+        [0, 0, (1 - s) * (1 - t)],
+        [1, 0, s * (1 - t)],
+        [0, 1, (1 - s) * t],
+        [1, 1, s * t],
+      ]) {
+        const c = shared[(j + dj) * (nx + 1) + i + di];
+        if (!c || !w) continue;
+        total += w;
+        for (let q = 0; q < 4; q++) out[q] += c[q] * w;
+      }
+      if (!(total > 1e-9)) return null;
+      return { l: out[0] / total, a: out[1] / total, b: out[2] / total, sure: out[3] };
+    };
+  };
+
+  return { over, gaps, bend, agree };
 });
